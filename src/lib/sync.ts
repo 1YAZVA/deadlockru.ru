@@ -674,31 +674,62 @@ async function translateText(text: string, budget: { left: number; chars: number
   return encodeEntities(out.join(" "));
 }
 
-/** Перевод HTML: трогаем только текстовые узлы, теги и атрибуты остаются как были. */
+/** Перевод HTML: трогаем только текстовые узлы, теги и атрибуты остаются как были.
+ *  Строки патчноута переводим пачками по ~3000 символов (через \n), иначе на один
+ *  большой патч уходит 300 запросов и Google начинает отвечать 429. */
 async function translateHtml(html: string, budget: { left: number; chars: number }): Promise<string> {
   const parts = html.split(/(<[^>]*>)/g);
-  const out: string[] = [];
-  for (const part of parts) {
-    if (!part) continue;
-    if (part.startsWith("<")) {
-      out.push(part);
-      continue;
-    }
+  const slots: { i: number; lead: string; trail: string; text: string }[] = [];
+  parts.forEach((part, i) => {
+    if (!part || part.startsWith("<")) return;
     const core = part.trim();
-    if (!core || !/\p{L}/u.test(core) || isRussian(core)) {
-      out.push(part);
+    if (!core || !/\p{L}/u.test(core) || isRussian(core)) return;
+    slots.push({
+      i,
+      lead: part.slice(0, part.length - part.trimStart().length),
+      trail: part.slice(part.trimEnd().length),
+      text: core,
+    });
+  });
+
+  const groups: typeof slots[] = [];
+  let group: typeof slots = [];
+  let len = 0;
+  for (const s of slots) {
+    if (group.length && len + s.text.length + 1 > 3000) {
+      groups.push(group);
+      group = [];
+      len = 0;
+    }
+    group.push(s);
+    len += s.text.length + 1;
+  }
+  if (group.length) groups.push(group);
+
+  for (const g of groups) {
+    let lines: string[] | null = null;
+    try {
+      const ru = await translateText(g.map((s) => s.text).join("\n"), budget);
+      const split = ru.split("\n").map((x) => x.trim()).filter(Boolean);
+      if (split.length === g.length) lines = split;
+    } catch {
+      // группа не перевелась — ниже пробуем по одной строке
+    }
+    if (lines) {
+      g.forEach((s, k) => { parts[s.i] = s.lead + lines![k] + s.trail; });
       continue;
     }
-    const lead = part.slice(0, part.length - part.trimStart().length);
-    const trail = part.slice(part.trimEnd().length);
-    try {
-      const ru = await translateText(core, budget);
-      out.push(lead + ru + trail);
-    } catch {
-      out.push(part);
+    // Google склеил/разбил строки — переводим по одной, чтобы не потерять разметку
+    for (const s of g) {
+      try {
+        parts[s.i] = s.lead + await translateText(s.text, budget) + s.trail;
+      } catch {
+        // строка остаётся на английском
+      }
     }
   }
-  const result = out.join("");
+
+  const result = parts.join("");
   // если перевести удалось не всё — лучше показать оригинал, чем смесь языков
   return isRussian(plainHtml(result), 0.2) ? result : "";
 }
@@ -755,6 +786,7 @@ async function syncPatches(): Promise<number> {
       } else {
         try {
           titleRu = await translateText(p.title, mtBudget);
+          console.log(`patches: автоперевод заголовка ${id} → «${titleRu}»`);
         } catch {
           titleRu = "";
         }
@@ -765,8 +797,9 @@ async function syncPatches(): Promise<number> {
     if (!contentRu) {
       if (existing?.contentRu && isRussian(plainHtml(existing.contentRu), 0.2)) {
         contentRu = existing.contentRu;
-      } else {
+      } else if (source === "steam") {
         contentRu = await translateHtml(ru?.content || content, mtBudget).catch(() => "");
+        if (contentRu) console.log(`patches: автоперевод текста ${id} (${contentRu.length} символов)`);
       }
     }
 
