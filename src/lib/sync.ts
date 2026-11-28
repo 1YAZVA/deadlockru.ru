@@ -546,6 +546,163 @@ function ruTitleFallback(title: string): string {
   return hit ? out : "";
 }
 
+// ---------- автоперевод патчей ----------
+// Valve переводит новые посты не сразу: в «русском» RSS заголовок и текст
+// некоторое время остаются английскими. Поэтому настоящий перевод проверяем
+// по доле кириллицы, а английский переводим сами (и кешируем в БД).
+
+const MT_BUDGET = 700;         // максимум запросов к Google Translate за прогон
+const MT_MAX_CHARS = 80_000;   // больше не переводим: пост останется на английском
+const MT_CHUNK = 3_800;        // лимит одного запроса
+
+/** Доля кириллицы среди букв: отличает русский текст от английского. */
+function cyrRatio(text: string): number {
+  const letters = Array.from(text).filter((c) => /\p{L}/u.test(c));
+  if (!letters.length) return 0;
+  const cyr = letters.filter((c) => /[\u0400-\u04FF]/.test(c)).length;
+  return cyr / letters.length;
+}
+
+function isRussian(text: string, min = 0.3): boolean {
+  return cyrRatio(text) >= min;
+}
+
+function plainHtml(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function encodeEntities(s: string): string {
+  return s
+    .replace(/&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,10}|#\d{1,6}|#x[0-9a-fA-F]{1,6});)/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function splitChunks(text: string, max: number): string[] {
+  if (text.length <= max) return [text];
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    let cut = rest.lastIndexOf(". ", max);
+    if (cut < max * 0.4) cut = rest.lastIndexOf("! ", max);
+    if (cut < max * 0.4) cut = rest.lastIndexOf("? ", max);
+    if (cut < max * 0.4) cut = rest.lastIndexOf(" ", max);
+    if (cut <= 0) cut = max;
+    out.push(rest.slice(0, cut + 1).trim());
+    rest = rest.slice(cut + 1);
+  }
+  if (rest.trim()) out.push(rest.trim());
+  return out;
+}
+
+/** Англ → рус через публичные эндпоинты Google Translate (как в .github/steam_news.py). */
+async function gtx(text: string): Promise<string> {
+  const q = encodeURIComponent(text.slice(0, 4500));
+  const urls = [
+    `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=ru&q=${q}`,
+    `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&q=${q}`,
+  ];
+  let lastErr: unknown;
+  for (const url of urls) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25_000);
+    try {
+      const res = await fetch(url, {
+        signal: ctrl.signal,
+        headers: { "User-Agent": BROWSER_UA },
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as unknown;
+      if (Array.isArray(data) && typeof data[0] === "string") return (data as string[]).join("");
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        return (data[0] as unknown[][])
+          .map((seg) => (Array.isArray(seg) ? String(seg[0] ?? "") : ""))
+          .join("");
+      }
+      throw new Error("unexpected translate response");
+    } catch (e) {
+      lastErr = e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("translate failed");
+}
+
+async function translateText(text: string, budget: { left: number; chars: number }): Promise<string> {
+  if (budget.left <= 0 || budget.chars + text.length > MT_MAX_CHARS) {
+    throw new Error("translate budget exhausted");
+  }
+  const out: string[] = [];
+  for (const chunk of splitChunks(text, MT_CHUNK)) {
+    if (budget.left <= 0) throw new Error("translate budget exhausted");
+    budget.left -= 1;
+    budget.chars += chunk.length;
+    let ru = "";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        ru = await gtx(decodeEntities(chunk));
+        break;
+      } catch (e) {
+        if (attempt === 1) throw e;
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+    }
+    out.push(ru);
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  return encodeEntities(out.join(" "));
+}
+
+/** Перевод HTML: трогаем только текстовые узлы, теги и атрибуты остаются как были. */
+async function translateHtml(html: string, budget: { left: number; chars: number }): Promise<string> {
+  const parts = html.split(/(<[^>]*>)/g);
+  const out: string[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith("<")) {
+      out.push(part);
+      continue;
+    }
+    const core = part.trim();
+    if (!core || !/\p{L}/u.test(core) || isRussian(core)) {
+      out.push(part);
+      continue;
+    }
+    const lead = part.slice(0, part.length - part.trimStart().length);
+    const trail = part.slice(part.trimEnd().length);
+    try {
+      const ru = await translateText(core, budget);
+      out.push(lead + ru + trail);
+    } catch {
+      out.push(part);
+    }
+  }
+  const result = out.join("");
+  // если перевести удалось не всё — лучше показать оригинал, чем смесь языков
+  return isRussian(plainHtml(result), 0.2) ? result : "";
+}
+
 async function syncPatches(): Promise<number> {
   let records = 0;
   type PatchRow = {
@@ -566,6 +723,7 @@ async function syncPatches(): Promise<number> {
     fetchJson<PatchRow[]>(`${API}/v1/patches`, 45_000, 1).catch(() => [] as PatchRow[]),
   ]);
   const seen = new Set<string>();
+  const mtBudget = { left: MT_BUDGET, chars: 0 };
   const all: PatchRow[] = [...v2, ...v1];
   for (const p of all) {
     const id = p.guid?.text || p.link || `${p.title}-${p.pub_date}`;
@@ -578,9 +736,40 @@ async function syncPatches(): Promise<number> {
       /changelog|patch|update|баланс/i.test(category) ||
       /\b(?:patch|update|баланс)\b/i.test(p.title);
     const content = p.content ?? p.content_encoded ?? "";
-    // Русская версия: официальная с фида Steam, для форумных — словарный фолбэк заголовка
+    // Русская версия: официальная с фида Steam (если Valve уже перевёл),
+    // иначе — автоперевод; для форумных записей остаётся словарный фолбэк.
     const ru = ruByGuid.get(id);
-    const titleRu = ru?.title || (source === "forums" ? ruTitleFallback(p.title) : "");
+    const officialTitle = ru && isRussian(ru.title) ? ru.title.trim() : "";
+    const officialContent = ru && isRussian(plainHtml(ru.content), 0.2) ? ru.content : "";
+    const existing = await db.patch.findUnique({
+      where: { id },
+      select: { titleRu: true, contentRu: true },
+    });
+
+    let titleRu = officialTitle;
+    if (!titleRu) {
+      if (existing?.titleRu && isRussian(existing.titleRu)) {
+        titleRu = existing.titleRu; // уже переводили в прошлый прогон
+      } else if (source === "forums") {
+        titleRu = ruTitleFallback(p.title);
+      } else {
+        try {
+          titleRu = await translateText(p.title, mtBudget);
+        } catch {
+          titleRu = "";
+        }
+      }
+    }
+
+    let contentRu = officialContent;
+    if (!contentRu) {
+      if (existing?.contentRu && isRussian(plainHtml(existing.contentRu), 0.2)) {
+        contentRu = existing.contentRu;
+      } else {
+        contentRu = await translateHtml(ru?.content || content, mtBudget).catch(() => "");
+      }
+    }
+
     await db.patch.upsert({
       where: { id },
       create: {

@@ -84,7 +84,7 @@ export function NewsSection() {
       <SectionHeader
         kicker="Автоматическая лента"
         title="Новости и патчи"
-        lead="Официальные новости Valve из Steam и changelog с форумов playdeadlock.com — попадают на сайт автоматически, каждый час. Патчи показываем на русском (официальный перевод Valve), рядом доступен оригинал."
+        lead="Официальные новости Valve из Steam и changelog с форумов playdeadlock.com — попадают на сайт автоматически, каждый час. Патчи показываем на русском: официальный перевод Valve, а если его ещё нет — автоперевод."
         right={
           <div className="flex flex-wrap items-center gap-2">
             <a href="/patches/" className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-xs text-[var(--muted2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]">
@@ -171,7 +171,7 @@ export function NewsSection() {
                       <span>· {fmtDateTime(p.pubDate)}</span>
                       {hasRu && !wantOriginal ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ok)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ok)]">
-                          <Languages className="h-3 w-3" aria-hidden /> Русский · перевод Valve
+                          <Languages className="h-3 w-3" aria-hidden /> Русский · перевод
                         </span>
                       ) : null}
                     </div>
