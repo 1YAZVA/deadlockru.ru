@@ -216,12 +216,16 @@ async function main() {
     return;
   }
 
-  const state = await loadState();
+  let state = await loadState();
   if (!state) {
-    // Первый запуск: не спамим канал всей историей, просто запоминаем текущее.
-    await saveState(items.map((i) => String(i.id)));
-    console.log(`первый запуск: запомнили ${items.length} постов, в канал ничего не отправляем`);
-    return;
+    if (MODE !== "latest") {
+      // Первый запуск: не спамим канал всей историей, просто запоминаем текущее.
+      await saveState(items.map((i) => String(i.id)));
+      console.log(`первый запуск: запомнили ${items.length} постов, в канал ничего не отправляем`);
+      return;
+    }
+    // Проверка бота: отправляем только самый свежий пост, остальное запоминаем.
+    state = { posted: items.slice(1).map((i) => String(i.id)) };
   }
 
   const posted = new Set(state.posted);
