@@ -1,0 +1,62 @@
+name: telegram news bot
+
+# Пишет в Telegram-канал о новых патчах и новостях Deadlock.
+# Запускается после успешного деплоя (когда public/api/patches.json уже свежий)
+# и вручную — для проверки бота.
+on:
+  workflow_run:
+    workflows: ["build & deploy (GitHub Pages)"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "normal — только новые посты; latest — отправить последний пост для проверки"
+        type: choice
+        options:
+          - normal
+          - latest
+        default: normal
+
+permissions:
+  contents: write # коммит data/telegram-posted.json
+  actions: read
+
+concurrency:
+  group: telegram-news
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Отправить новые посты в канал
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          MODE: ${{ github.event.inputs.mode || 'normal' }}
+        run: node scripts/telegram-notify.mjs
+
+      - name: Запомнить отправленное
+        run: |
+          git config user.name "deadlockru-bot"
+          git config user.email "deadlockru.ru@gmail.com"
+          git add data/telegram-posted.json
+          if git diff --cached --quiet; then
+            echo "новых отправок нет — состояние не менялось"
+            exit 0
+          fi
+          git commit -m "chore(telegram): отметить отправленные посты [skip ci]"
+          for i in 1 2 3; do
+            git push && break
+            git pull --rebase origin main
+          done
