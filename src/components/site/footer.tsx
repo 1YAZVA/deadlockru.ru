@@ -88,7 +88,7 @@ export function SiteFooter({ lastSyncAt }: { lastSyncAt: string | null }) {
           <div className="mt-3 flex items-center gap-2">
             <a
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-              href="https://t.me/deadlockru"
+              href="https://t.me/Deadlockruru"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Telegram-канал"
