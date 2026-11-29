@@ -173,9 +173,39 @@ async function saveState(posted) {
   );
 }
 
+async function loadItems() {
+  // В CI файла public/api/patches.json нет: он собирается только внутри деплоя.
+  // Поэтому берём живой экспорт; локально (если файл есть) читаем его.
+  try {
+    const data = JSON.parse(await readFile(API_FILE, "utf8"));
+    console.log("источник: локальный public/api/patches.json");
+    return data.items ?? [];
+  } catch {
+    // файла нет — идём в сеть
+  }
+
+  const url = `${SITE}/api/patches.json?cb=${Date.now()}`;
+  let lastErr;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "deadlockru-telegram-bot" },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      console.log(`источник: ${SITE}/api/patches.json`);
+      return data.items ?? [];
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 3) await sleep(5000 * (attempt + 1));
+    }
+  }
+  throw new Error(`не удалось загрузить patches.json: ${lastErr?.message ?? lastErr}`);
+}
+
 async function main() {
-  const data = JSON.parse(await readFile(API_FILE, "utf8"));
-  const items = (data.items ?? []).filter((i) => i && i.id);
+  const items = (await loadItems()).filter((i) => i && i.id);
   if (!items.length) {
     console.log("в patches.json нет записей — нечего отправлять");
     return;
