@@ -65,11 +65,28 @@ jobs:
           MIRROR: "1"
 
       - name: Кэш базы (аватарки Steam) — коммит обратно
+        # Шаг не должен ломать деплой: main часто уезжает вперёд из-за
+        # бот-коммитов (data/live.json, data/telegram-posted.json), и push
+        # отклоняется как non-fast-forward. Пробуем rebase, а если не вышло —
+        # просто предупреждаем: сайт соберётся с локальной БД, а коммит
+        # уедет в следующем прогоне.
         run: |
           git config user.name "deadlockru-bot"
           git config user.email "deadlockru.ru@gmail.com"
           git add db/custom.db
-          git diff --cached --quiet || (git commit -m "chore(db): кэш аватарок и состояний синка [skip ci]" && git push)
+          if git diff --cached --quiet; then
+            echo "БД не изменилась — коммит не нужен"
+            exit 0
+          fi
+          git commit -m "chore(db): кэш аватарок и состояний синка [skip ci]"
+          for i in 1 2 3; do
+            if git push; then
+              echo "БД сохранена в репозитории"
+              exit 0
+            fi
+            git pull --rebase origin main || git rebase --abort || true
+          done
+          echo "::warning::не удалось запушить db/custom.db — БД сохранится в следующем прогоне"
 
       - name: Статическая сборка Next.js
         run: |
