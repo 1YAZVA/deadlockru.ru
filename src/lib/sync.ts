@@ -741,12 +741,25 @@ async function syncPatches(): Promise<number> {
     guid?: { text?: string }; category?: { text?: string }; dc_creator?: string;
     content?: string; content_encoded?: string; author?: string;
   };
-  // Русский фид Steam — официальные переводы Valve, guid совпадает с deadlock-api
+  // Русский фид Steam — официальные переводы Valve, guid совпадает с deadlock-api.
+  // Он же служит источником постов: deadlock-api иногда отстаёт или отвечает
+  // дольше таймаута, и тогда свежий патч Valve иначе не попадал бы на сайт.
   const ruRssText = await fetchSteamTextSafe("https://store.steampowered.com/feeds/news/app/1422450/?cc=ru&l=russian");
   const ruByGuid = new Map<string, { title: string; content: string }>();
+  const rssRows: PatchRow[] = [];
   if (ruRssText) {
     for (const it of parseSteamRss(ruRssText)) {
       if (it.guid) ruByGuid.set(it.guid, { title: it.title, content: it.description });
+      const date = it.pubDate ? new Date(it.pubDate) : new Date(NaN);
+      if (!it.guid || Number.isNaN(date.getTime())) continue;
+      rssRows.push({
+        source: "steam",
+        title: it.title,
+        pub_date: date.toISOString(),
+        link: it.link || it.guid,
+        guid: { text: it.guid },
+        content: it.description,
+      });
     }
   }
   const [v2, v1] = await Promise.all([
@@ -755,7 +768,12 @@ async function syncPatches(): Promise<number> {
   ]);
   const seen = new Set<string>();
   const mtBudget = { left: MT_BUDGET, chars: 0 };
-  const all: PatchRow[] = [...v2, ...v1];
+  // RSS-строки берём только для постов, которых ещё нет в базе: иначе при сбое
+  // deadlock-api русский заголовок из фида перезаписал бы оригинальный.
+  const knownIds = new Set((await db.patch.findMany({ select: { id: true } })).map((r) => r.id));
+  const rssOnly = rssRows.filter((r) => r.guid?.text && !knownIds.has(r.guid.text));
+  // deadlock-api вперёд: у него полный текст и картинки; RSS — добивка свежих постов.
+  const all: PatchRow[] = [...v2, ...v1, ...rssOnly];
   for (const p of all) {
     const id = p.guid?.text || p.link || `${p.title}-${p.pub_date}`;
     if (seen.has(id)) continue;
