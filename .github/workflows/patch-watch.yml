@@ -1,0 +1,36 @@
+name: patch watch
+
+# Быстрый сторож: раз в 5 минут проверяет deadlock-api и, если появился новый
+# пост, сразу запускает деплой сайта. После деплоя telegram-бот отправляет пост
+# в канал — итого ~5–8 минут вместо ожидания двухчасового cron деплоя.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # запуск деплоя через workflow_dispatch
+
+concurrency:
+  group: patch-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Проверить новые посты
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/patch-watch.mjs
