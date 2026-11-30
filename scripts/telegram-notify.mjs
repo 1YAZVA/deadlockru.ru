@@ -7,8 +7,7 @@
  *
  * Пост собирается из HTML патчноута: разделы (`[ Общие ]`, `[ Герои ]`),
  * герои и предметы превращаются в отдельные блоки со списками, а не в одну
- * простыню текста. После текста уходит альбом с портретами затронутых героев
- * и иконками предметов (Telegram не умеет картинки внутри текста).
+ * простыню текста.
  *
  * Идемпотентность: отправленные id храним в `data/telegram-posted.json`,
  * воркфлоу коммитит его обратно с [skip ci].
@@ -36,8 +35,6 @@ const MAX_PER_RUN = 5;
 const KEEP_IDS = 300;
 /** Лимит текста Telegram — 4096; оставляем запас на разметку и ссылку. */
 const TEXT_LIMIT = 3950;
-/** В альбом Telegram можно положить не больше 10 фото. */
-const ALBUM_LIMIT = 10;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -314,8 +311,7 @@ const ICONS = { hero: "🦸", item: "🎒", section: "📌" };
 
 /**
  * Блоки → куски текста (HTML). Каждый кусок знает, сколько в нём пунктов,
- * и несёт иконку героя/предмета — в альбом попадут только те, чьи изменения
- * реально вошли в сообщение.
+ * чтобы можно было честно посчитать «…ещё N изменений».
  */
 export function renderBlocks(blocks) {
   const chunks = [];
@@ -326,10 +322,9 @@ export function renderBlocks(blocks) {
         html: `${ICONS.section} <b>${escapeHtml(b.title)}</b>`,
         plainLen: b.title.length + 3,
         bullets: 0,
-        icon: null,
       });
     } else if (b.type === "paragraph") {
-      chunks.push({ kind: "paragraph", html: escapeHtml(b.text), plainLen: b.text.length, bullets: 0, icon: null });
+      chunks.push({ kind: "paragraph", html: escapeHtml(b.text), plainLen: b.text.length, bullets: 0 });
     } else if (b.type === "hero" || b.type === "item") {
       const isHero = b.type === "hero";
       const title = isHero ? b.hero.nameRu || b.hero.name : b.item.nameRu || b.item.name;
@@ -340,7 +335,6 @@ export function renderBlocks(blocks) {
         html: `${emoji} <b>${escapeHtml(title)}</b>\n${body}`,
         plainLen: title.length + b.lines.reduce((n, l) => n + l.length + 3, 0),
         bullets: b.lines.length,
-        icon: { url: isHero ? b.hero.icon : b.item.icon, label: title },
       });
     } else if (b.type === "sub") {
       const body = b.lines.map((l) => `• ${escapeHtml(l)}`).join("\n");
@@ -349,7 +343,6 @@ export function renderBlocks(blocks) {
         html: `<b>${escapeHtml(b.title)}</b>\n${body}`,
         plainLen: b.title.length + b.lines.reduce((n, l) => n + l.length + 3, 0),
         bullets: b.lines.length,
-        icon: null,
       });
     } else {
       const body = b.lines.map((l) => `• ${escapeHtml(l)}`).join("\n");
@@ -358,7 +351,6 @@ export function renderBlocks(blocks) {
         html: body,
         plainLen: b.lines.reduce((n, l) => n + l.length + 3, 0),
         bullets: b.lines.length,
-        icon: null,
       });
     }
   }
@@ -391,8 +383,6 @@ export function buildPost(item) {
   const budget = Math.max(600, TEXT_LIMIT - header.length - footer.length);
   let remaining = budget;
   let body = "";
-  const keptIcons = [];
-  const seenIcons = new Set();
   const moreLine = (n) => `\n<i>…ещё ${n} ${plural(n, "изменение", "изменения", "изменений")} в этом разделе.</i>`;
 
   for (let gi = 0; gi < groups.length; gi++) {
@@ -417,10 +407,6 @@ export function buildPost(item) {
     }
     for (const c of kept) {
       body += `\n\n${c.html}`;
-      if (c.icon?.url && !seenIcons.has(c.icon.url)) {
-        seenIcons.add(c.icon.url);
-        keptIcons.push({ ...c.icon, count: c.bullets });
-      }
     }
     const left = skipped || totalBullets - keptBullets;
     if (left > 0) {
@@ -433,11 +419,6 @@ export function buildPost(item) {
 
   return {
     text: `${header}${body || `\n\n${escapeHtml(cut(plain(item.contentRu || item.content), 600))}`}${footer}`,
-    icons: keptIcons.slice(0, ALBUM_LIMIT).map((i) => ({
-      ...i,
-      caption: `${i.label} · ${i.count} ${plural(i.count, "изменение", "изменения", "изменений")}`,
-    })),
-    iconsTotal: keptIcons.length,
   };
 }
 
@@ -470,38 +451,13 @@ async function tg(method, payload) {
 }
 
 async function send(item) {
-  const { text, icons, iconsTotal } = buildPost(item);
+  const { text } = buildPost(item);
   await tg("sendMessage", {
     chat_id: CHAT_ID,
     text,
     parse_mode: "HTML",
     link_preview_options: { is_disabled: false },
   });
-
-  if (icons.length >= 2) {
-    await sleep(700);
-    const media = icons.map((i) => ({
-      type: "photo",
-      media: i.url,
-      caption: i.caption,
-    }));
-    try {
-      await tg("sendMediaGroup", { chat_id: CHAT_ID, media });
-    } catch (e) {
-      console.warn(`альбом иконок не отправился: ${e.message}`);
-    }
-  } else if (icons.length === 1) {
-    // одна иконка — обычное фото с подписью
-    await sleep(700);
-    try {
-      await tg("sendPhoto", { chat_id: CHAT_ID, photo: icons[0].url, caption: icons[0].caption });
-    } catch (e) {
-      console.warn(`фото не отправилось: ${e.message}`);
-    }
-  }
-  if (iconsTotal > icons.length) {
-    console.log(`иконок больше лимита альбома: ${icons.length} из ${iconsTotal}`);
-  }
 }
 
 // ---------- состояние ----------
