@@ -45,7 +45,6 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
   }, [url]);
 
   const tg = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`;
-  const vk = `https://vk.com/share.php?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}`;
 
   const base =
     "inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-3 py-1.5 text-xs transition-colors";
@@ -60,15 +59,6 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
       >
         <Telegram className="h-3.5 w-3.5" />
         Telegram
-      </a>
-      <a
-        href={vk}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${base} text-[var(--muted2)] hover:border-[var(--accent)] hover:text-[var(--accent)]`}
-      >
-        <span className="text-[10px] font-bold leading-none">VK</span>
-        ВКонтакте
       </a>
       <button
         type="button"

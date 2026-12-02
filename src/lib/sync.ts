@@ -362,7 +362,7 @@ async function syncCounters(): Promise<number> {
 // 4. Топ-предметы и автобилды по каждому герою (65 запросов)
 async function syncExtras(): Promise<number> {
   const heroes = await db.hero.findMany({
-    where: { playerSelectable: true, disabled: false, inDevelopment: false },
+    where: { playerSelectable: true, disabled: false },
     select: { id: true },
   });
   type ItemStatRow = { item_id: number; wins: number; matches: number; avg_buy_time_relative?: number };

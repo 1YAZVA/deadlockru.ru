@@ -23,13 +23,11 @@ const OnlineChart = dynamic(() => import("./online-chart").then((m) => m.OnlineC
  *   1) статичный постер (self-host /img/hero-poster.jpg — грузится всегда и везде);
  *   2) интро-ролик — один раз при входе/перезагрузке страницы;
  *   3) зацикленный ролик — он уже играет под интро, поэтому переход идёт
- *      кроссфейдом: без чёрного кадра, повторной загрузки и «прыжка»;
- *   4) если WebM/VP9 не поддержан или локальные файлы не загрузились — VK Video.
+ *      кроссфейдом: без чёрного кадра, повторной загрузки и «прыжка».
+ * Если WebM/VP9 не поддержан или ролики не загрузились — остаётся постер.
  * Видео — только десктоп и только без prefers-reduced-motion; на мобильном остаётся
  * статичный фон (ноль трафика на видео). Шейд сверху сохраняет читаемость.
  */
-const VK_VIDEO_SRC =
-  "https://vkvideo.ru/video_ext.php?oid=-223127459&id=456239026&autoplay=1&loop=1&mute=1&hd=2&no_ads=1";
 const INTRO_SRC = "/video/hero-intro.webm";
 const LOOP_SRC = "/video/hero-loop.webm";
 // интро — один раз за загрузку страницы: возврат на «Главную» внутри SPA его не повторяет
@@ -37,7 +35,6 @@ let introShown = false;
 
 function HeroVideoBg() {
   const [enabled, setEnabled] = useState(false);
-  const [mode, setMode] = useState<"local" | "vk" | "none">("none");
   const [withIntro] = useState(() => !introShown);
   const [introOn, setIntroOn] = useState(false);
   const [introDone, setIntroDone] = useState(false);
@@ -51,19 +48,14 @@ function HeroVideoBg() {
     const noMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (!desktop || noMotion || saveData) return;
-    // VP9/WebM: Chrome, Edge, Firefox и Safari 16+. Иначе — VK, как раньше.
+    // VP9/WebM: Chrome, Edge, Firefox и Safari 16+. Без поддержки — статичный постер.
     const probe = document.createElement("video");
     const canLocal =
       probe.canPlayType('video/webm; codecs="vp9"') !== "" || probe.canPlayType("video/webm") !== "";
-    if (canLocal) introShown = true;
+    if (!canLocal) return;
+    introShown = true;
     setEnabled(true);
-    setMode(canLocal ? "local" : "vk");
   }, []);
-
-  // оба локальных ролика не пошли — последний резерв: VK Video
-  useEffect(() => {
-    if (enabled && mode === "local" && !introOk && !loopOk) setMode("vk");
-  }, [enabled, mode, introOk, loopOk]);
 
   // интро закончилось (или сломалось) — цикл стартует с первого кадра и проявляется кроссфейдом
   const endIntro = () => {
@@ -86,7 +78,7 @@ function HeroVideoBg() {
       {/* слой 1: постер — всегда */}
       <div className="hero-poster-dl" />
       {/* слой 2: интро + зацикленный фон (только десктоп, WebM) */}
-      {enabled && mode === "local" ? (
+      {enabled ? (
         <>
           {loopOk ? (
             <video
@@ -123,15 +115,6 @@ function HeroVideoBg() {
             />
           ) : null}
         </>
-      ) : null}
-      {/* слой 3: VK Video — если локальные файлы недоступны */}
-      {enabled && mode === "vk" ? (
-        <iframe
-          src={VK_VIDEO_SRC}
-          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-          title="Трейлер Deadlock"
-          tabIndex={-1}
-        />
       ) : null}
       <div className="hero-video-shade" />
     </div>

@@ -4,7 +4,7 @@ const { chromium } = require("playwright");
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   await page.goto("http://localhost:3000/#home", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForTimeout(3500); // ждём появления VK-плеера (1.2s задержка) и данных
+  await page.waitForTimeout(3500); // ждём появления фонового видео (1.2s задержка) и данных
 
   // геометрия: где заканчивается видео-блок и где начинается рулетка
   const geo = await page.evaluate(() => {

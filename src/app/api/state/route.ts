@@ -47,7 +47,7 @@ export async function GET() {
 
   const [heroCount, itemCount, patchCount, lbCount, tournamentCount, online, history, latest, topMeta, lastSyncs, active] =
     await Promise.all([
-      db.hero.count({ where: { playerSelectable: true, disabled: false, inDevelopment: false } }),
+      db.hero.count({ where: { playerSelectable: true, disabled: false } }),
       db.item.count({ where: { shopable: true } }),
       db.patch.count(),
       db.leaderboardEntry.count(),

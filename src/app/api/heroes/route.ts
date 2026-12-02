@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const heroes = await db.hero.findMany({
-    where: { playerSelectable: true, disabled: false, inDevelopment: false },
+    where: { playerSelectable: true, disabled: false },
     orderBy: { name: "asc" },
   });
   const stats = await db.heroStat.findMany();

@@ -189,7 +189,7 @@ body {
   mask-image: radial-gradient(720px 340px at 50% 0%, black 30%, transparent 75%);
 }
 
-/* фоновое видео обложки — официальный трейлер Deadlock (VK Video), только десктоп */
+/* фоновое видео обложки — официальный трейлер Deadlock, только десктоп */
 .hero-video-dl {
   position: absolute;
   inset: 0;
@@ -199,19 +199,6 @@ body {
 }
 @media (min-width: 768px) {
   .hero-video-dl { display: block; }
-}
-/* iframe-«cover»: бокс 16:9, который всегда не уже контейнера —
-   тогда плеер VK не показывает чёрные полосы, лишнее аккуратно обрезается */
-.hero-video-dl iframe {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  min-height: 100%;
-  border: 0;
-  pointer-events: none;
 }
 /* локальные ролики обложки: зацикленный фон + интро поверх него.
    Оба заполняют блок как cover; интро проявляется по onPlaying и гаснет

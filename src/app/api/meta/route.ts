@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const [stats, heroes, badgeDist, rankTiers] = await Promise.all([
     db.heroStat.findMany(),
-    db.hero.findMany({ where: { playerSelectable: true, disabled: false, inDevelopment: false } }),
+    db.hero.findMany({ where: { playerSelectable: true, disabled: false } }),
     db.badgeDist.findMany({ orderBy: { badge: "asc" } }),
     db.rankTier.findMany({ orderBy: { id: "asc" } }),
   ]);

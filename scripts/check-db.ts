@@ -12,7 +12,7 @@ async function main() {
   console.log("top WR:", top.map((x) => x.heroId + ": " + x.winRate.toFixed(1) + "%"));
   const p1 = await db.leaderboardEntry.findFirst({ where: { region: "Europe", rank: 1 } });
   console.log("EU #1:", p1?.accountName, p1?.topHeroIdsJson);
-  const heroes = await db.hero.count({ where: { playerSelectable: true, disabled: false, inDevelopment: false } });
+  const heroes = await db.hero.count({ where: { playerSelectable: true, disabled: false } });
   console.log("selectable heroes:", heroes);
   const shopable = await db.item.count({ where: { shopable: true } });
   console.log("shopable items:", shopable);

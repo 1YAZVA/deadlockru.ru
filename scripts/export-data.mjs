@@ -212,7 +212,7 @@ async function resolveAvatarsForRows(rows) {
 
 async function genHeroes() {
   const heroes = await db.hero.findMany({
-    where: { playerSelectable: true, disabled: false, inDevelopment: false },
+    where: { playerSelectable: true, disabled: false },
     orderBy: { name: "asc" },
   });
   const stats = await db.heroStat.findMany();
@@ -317,7 +317,7 @@ async function genItems() {
 async function genMeta() {
   const [stats, heroes, badgeDist, rankTiers] = await Promise.all([
     db.heroStat.findMany(),
-    db.hero.findMany({ where: { playerSelectable: true, disabled: false, inDevelopment: false } }),
+    db.hero.findMany({ where: { playerSelectable: true, disabled: false } }),
     db.badgeDist.findMany({ orderBy: { badge: "asc" } }),
     db.rankTier.findMany({ orderBy: { id: "asc" } }),
   ]);
@@ -392,7 +392,7 @@ async function syncMap() {
 
 async function genState(active) {
   const [heroCount, itemCount, patchCount, lbCount, tournamentCount, snap, latest, topMeta, sync] = await Promise.all([
-    db.hero.count({ where: { playerSelectable: true, disabled: false, inDevelopment: false } }),
+    db.hero.count({ where: { playerSelectable: true, disabled: false } }),
     db.item.count({ where: { shopable: true } }),
     db.patch.count(),
     db.leaderboardEntry.count(),
