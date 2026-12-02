@@ -25,13 +25,14 @@ const MetaSection = dynamic(() => import("@/components/site/meta-section").then(
 const ItemsSection = dynamic(() => import("@/components/site/items-section").then((m) => m.ItemsSection), { loading: sectionFallback });
 const LeaderboardSection = dynamic(() => import("@/components/site/leaderboard-section").then((m) => m.LeaderboardSection), { loading: sectionFallback });
 const EsportsSection = dynamic(() => import("@/components/site/esports-section").then((m) => m.EsportsSection), { loading: sectionFallback });
+const ModsSection = dynamic(() => import("@/components/site/mods-section").then((m) => m.ModsSection), { loading: sectionFallback });
 const GuidesSection = dynamic(() => import("@/components/site/guides-section").then((m) => m.GuidesSection), { loading: sectionFallback });
 const ToolsSection = dynamic(() => import("@/components/site/tools-section").then((m) => m.ToolsSection), { loading: sectionFallback });
 const CommandsSection = dynamic(() => import("@/components/site/commands-section").then((m) => m.CommandsSection), { loading: sectionFallback });
 const AccountSection = dynamic(() => import("@/components/site/account-section").then((m) => m.AccountSection), { loading: sectionFallback });
 const HeroDialog = dynamic(() => import("@/components/site/hero-dialog").then((m) => m.HeroDialog), { loading: () => null });
 
-const VALID_TABS: TabKey[] = ["home", "news", "heroes", "meta", "items", "leaderboard", "esports", "guides", "tools", "commands", "account"];
+const VALID_TABS: TabKey[] = ["home", "news", "heroes", "meta", "items", "mods", "leaderboard", "esports", "guides", "tools", "commands", "account"];
 
 function tabFromHash(): TabKey {
   if (typeof window === "undefined") return "home";
@@ -163,6 +164,7 @@ export default function Page() {
             {tab === "heroes" ? <HeroesSection heroes={heroes} onOpenHero={openHero} /> : null}
             {tab === "meta" ? <MetaSection meta={meta} heroes={heroes} onOpenHero={openHero} /> : null}
             {tab === "items" ? <ItemsSection items={items} /> : null}
+            {tab === "mods" ? <ModsSection /> : null}
             {tab === "leaderboard" ? <LeaderboardSection heroes={heroes} /> : null}
             {tab === "esports" ? <EsportsSection /> : null}
             {tab === "guides" ? <GuidesSection heroes={heroes} onOpenHero={openHero} /> : null}

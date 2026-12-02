@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
 
 export type TabKey =
-  | "home" | "news" | "heroes" | "meta" | "items" | "leaderboard"
+  | "home" | "news" | "heroes" | "meta" | "items" | "mods" | "leaderboard"
   | "esports" | "guides" | "tools" | "commands" | "account";
 
 export const TAB_LABELS: Record<TabKey, string> = {
@@ -13,6 +13,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   heroes: "Герои",
   meta: "Мета",
   items: "Предметы",
+  mods: "Моды",
   leaderboard: "Лидерборд",
   esports: "Киберспорт",
   guides: "Гайды",
@@ -21,7 +22,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   account: "Профиль",
 };
 
-const MENU_ORDER: TabKey[] = ["account", "guides", "heroes", "meta", "items", "leaderboard", "esports", "tools", "commands"];
+const MENU_ORDER: TabKey[] = ["account", "guides", "heroes", "meta", "items", "mods", "leaderboard", "esports", "tools", "commands"];
 
 export function SiteHeader({
   active, onNavigate, online,

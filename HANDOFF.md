@@ -2,7 +2,7 @@
 
 ## Что это
 Глобальный фан-портал Deadlock ( Valve, appid 1422450 ) в стиле тёмного игрового сайта с золотым акцентом.
-Одностраничное приложение: 11 разделов на хеш-навигации `#home #news #heroes #meta #items #leaderboard #esports #guides #tools #commands #account`.
+Одностраничное приложение: 12 разделов на хеш-навигации `#home #news #heroes #meta #items #mods #leaderboard #esports #guides #tools #commands #account`.
 
 ## Стек
 - **Next.js 16 (App Router) + React 19 + TypeScript 5** (dev-сервер на порту 3000)
@@ -22,15 +22,15 @@ npm run dev            # → http://localhost:3000
 ## Структура
 - `src/app/page.tsx` — хеш-навигация вкладок + History API (кнопка «Назад» работает: вкладки через pushState+hashchange, карточка героя через history.state.dlHero)
 - `src/app/globals.css` — вся дизайн-система: золото `--accent:#C8A96A`, `--panel/--panel2/--line/--muted2/--ok/--danger`, классы `card-dl`, `container-dl`, `SectionHeader`, стили рулетки (`.rl-*`), квиза (`.qz-*`), рангов, новостей
-- `src/components/site/` — секции вкладок + `roulette.tsx` (рулетка героев с рандом-билдом, вкладом, звуком, конфетти) + 6 инструментов (`tool-compare/builder/patch-impact/live/quiz/sync`)
-- `src/app/api/` — роуты: `heroes, hero/[id], items, meta, leaderboard, live, patches, esports, player, search, state, sync, quiz, img` (img — прокси картинок с кэшем `.img-cache`)
+- `src/components/site/` — секции вкладок + `roulette.tsx` (рулетка героев с рандом-билдом, вкладом, звуком, конфетти) + 6 инструментов (`tool-compare/builder/patch-impact/live/quiz/sync`) + `mods-section.tsx` (каталог модов GameBanana)
+- `src/app/api/` — роуты: `heroes, hero/[id], items, meta, leaderboard, live, patches, esports, mods, player, search, state, sync, quiz, img` (img — прокси картинок с кэшем `.img-cache`)
 - `src/lib/site.ts` — типы, форматтеры, `viaImgProxy`, `apiGet`, `sanitizeHtml`, RU-словари рангов
 - `prisma/schema.prisma` — модели (Hero, Item, HeroStat, HeroExtra, Patch, Leaderboard, Esports...). Русская локализация способностей лежит в таблице Item (type="ability", поля nameRu/descriptionRu)
 - `public/commands` — самохостные HQ-иконки легендарок (200×200), `public/fonts` — шрифты (все бесплатные, SIL OFL 1.1 — лицензия приложена: `public/fonts/FONTS-LICENSE.txt`)
 - `scripts/verify-*.js` — Playwright-проверки фич (звук рулетки, назад, видеофон, квиз, юр-маркировка) — готовые примеры тестов
 
 ## Данные и синхронизация
-- Источники: deadlock-api.com (герои, винрейты, лидерборды 5 регионов, активные матчи), Steam Web API (онлайн, RSS новостей и патчей), Liquipedia/collegedeadlock (киберспорт)
+- Источники: deadlock-api.com (герои, винрейты, лидерборды 5 регионов, активные матчи), Steam Web API (онлайн, RSS новостей и патчей), Liquipedia/collegedeadlock (киберспорт), GameBanana API v11 (каталог модов, игра id 20948)
 - Синк вручную: вкладка **Инструменты → Центр автоматизации** (кнопки «Запустить сейчас», журналы, расписания)
 - Данные обновляются автоматически по расписанию синков (meta раз в 2 ч, лидерборд раз в 30 мин, новости раз в час) — механизм в `src/app/api/sync` и компоненте ToolSync
 
@@ -59,7 +59,7 @@ npm run dev            # → http://localhost:3000
 - **Возрастная маркировка 18+** (бейдж в шапке у логотипа + строка с пояснением в футере) — обязательна по ФЗ-436 «О защите детей от информации» ст. 12 для всех сайтов в РФ с 01.03.2025. Категория выбрана консервативно: у Deadlock нет официального возрастного рейтинга в РФ, контент игры — насилие (аналог CS2=18+, Dota 2=16+). Завышение не наказывается, занижение — ст. 6.17 КоАП РФ.
 - **Политика конфиденциальности** — модальное окно из футера (7 разделов, 152-ФЗ): сайт не собирает ПДн на сервере, localStorage только для настроек, данные игроков из открытых источников, внешние ссылки, почта обращений, правообладатели.
 - **Дисклеймер**: «Сайт не аффилирован с Valve», Deadlock — торговая марка Valve Corporation — обязательно сохранять в футере.
-- **Атрибуция источников данных** в футере: deadlock-api.com, Steam Web API, Liquipedia (CC BY-SA), collegedeadlock.com — не удалять (требование лицензии CC BY-SA для киберспортивных данных).
+- **Атрибуция источников данных** в футере: deadlock-api.com, Steam Web API, Steam RSS, Liquipedia (CC BY-SA), collegedeadlock.com, GameBanana — не удалять (требование лицензии CC BY-SA для киберспортивных данных). Файлы модов сайт не хранит: каталог и превью ведут на GameBanana, права принадлежат авторам модов.
 - **Рекламы нет** — если добавится, потребуется маркировка и учёт в ЕРЗ (ОРД) по закону «О рекламе».
 
 ## Обратная связь проекта

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowRight, Radio, RefreshCw, Swords, Trophy, Users, Zap, BookOpen, Wrench, ShoppingBag, Shield } from "lucide-react";
+import { ArrowRight, Radio, RefreshCw, Swords, Trophy, Users, Zap, BookOpen, Wrench, ShoppingBag, Shield, Blocks } from "lucide-react";
 import type { HeroRow, MetaResponse, StateData } from "@/lib/site";
 import { fmtInt, fmtDate, fmtSouls, timeAgo, HERO_TYPE_RU, wrColor } from "@/lib/site";
 import { HeroIcon, StatCard, WrBar, SectionHeader, FreshChip } from "./shared";
@@ -299,12 +299,13 @@ export function HomeSection({
           <SectionHeader
             kicker="Навигация"
             title="Что внутри портала"
-            lead="Восемь разделов и шесть уникальных инструментов — всё на автоматически синхронизируемых данных."
+            lead="Разделы портала и шесть уникальных инструментов — всё на автоматически синхронизируемых данных."
           />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { tab: "heroes" as TabKey, icon: Users, cls: "card-spirit", color: "var(--spirit)", t: "Герои", d: `${state ? fmtInt(state.counts.heroes) : "42"} героя: статы, роль, карточка и советы, винрейты, контрпики, топ-предметы и автобилды из матчей.` },
               { tab: "items" as TabKey, icon: ShoppingBag, cls: "card-weapon", color: "var(--weapon)", t: "Предметы", d: "Магазин как в игре: тиры I–IV, категории Оружие / Спиритизм / Живучесть, цены и глобальный винрейт каждого предмета." },
+              { tab: "mods" as TabKey, icon: Blocks, cls: "card-spirit", color: "var(--spirit)", t: "Моды", d: "Скины, интерфейс, звуки и геймплейные модификации с GameBanana: превью, авторы, лайки и переход к скачиванию." },
               { tab: "leaderboard" as TabKey, icon: Trophy, cls: "card-gold", color: "var(--accent)", t: "Лидерборд", d: "Топ-игроки пяти регионов, поиск, подиум, топ героев в рейтинге. Обновляется каждые 30 минут." },
               { tab: "esports" as TabKey, icon: Shield, cls: "card-danger", color: "var(--danger)", t: "Киберспорт", d: "Турниры, команды и расписание матчей: от студенческой лиги DCS до первого LAN — Guildlock Invitational." },
               { tab: "guides" as TabKey, icon: BookOpen, cls: "card-vitality", color: "var(--vitality)", t: "Гайды", d: "Авто-гайды по каждому герою: способности с цифрами, сильные и слабые матчапы, билд по стадиям игры." },

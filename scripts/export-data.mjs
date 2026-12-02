@@ -427,6 +427,82 @@ async function genEsports() {
   return { tournaments, teams, matches };
 }
 
+async function genMods() {
+  // GameBanana API v11, игра Deadlock (id 20948): 14 страниц ленты по 15 свежих модов.
+  // Ошибка сети не должна ронять деплой — используем снапшот data/mods.json.
+  const GAME_ID = 20948;
+  const PAGES = 14;
+  const toIso = (ts) => (ts ? new Date(ts * 1000).toISOString() : new Date(0).toISOString());
+  const norm = (m) => {
+    if (!m._idRow || !m._sName || !m._sProfileUrl) return null;
+    if (m._bHasContentRatings || m._bIsObsolete) return null;
+    if (m._sInitialVisibility && m._sInitialVisibility !== "show") return null;
+    const img = m._aPreviewMedia?._aImages?.[0];
+    const file = img?._sFile530 || img?._sFile;
+    return {
+      id: m._idRow,
+      name: m._sName,
+      url: m._sProfileUrl,
+      thumb: img?._sBaseUrl && file ? `${img._sBaseUrl}/${file}` : "",
+      author: m._aSubmitter?._sName ?? "",
+      category: m._aRootCategory?._sName ?? "Other/Misc",
+      subcategory: m._aSubCategory?._sName,
+      likes: m._nLikeCount ?? 0,
+      views: m._nViewCount ?? 0,
+      createdAt: toIso(m._tsDateAdded),
+      updatedAt: toIso(m._tsDateModified ?? m._tsDateUpdated ?? m._tsDateAdded),
+    };
+  };
+
+  try {
+    const mods = [];
+    const seen = new Set();
+    let total = 0;
+    for (let page = 1; page <= PAGES; page++) {
+      const url =
+        `https://gamebanana.com/apiv11/Game/${GAME_ID}/Subfeed?_nPage=${page}` +
+        `&_csvModelInclusions=Mod`;
+      let data = null;
+      let lastErr = null;
+      for (let attempt = 1; attempt <= 3 && !data; attempt++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 30_000);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal, headers: { "User-Agent": UA } });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+        } catch (e) {
+          lastErr = e;
+          console.warn(`  GameBanana стр. ${page}, попытка ${attempt}: ${e.message}`);
+          await new Promise((r) => setTimeout(r, 1500 * attempt));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      if (!data) throw lastErr ?? new Error("GameBanana недоступен");
+      total = Math.max(total, data._aMetadata?._nRecordCount ?? 0);
+      for (const raw of data._aRecords ?? []) {
+        if (seen.has(raw._idRow)) continue;
+        seen.add(raw._idRow);
+        const m = norm(raw);
+        if (m) mods.push(m);
+      }
+    }
+    return { mods, total, scanned: seen.size, updatedAt: new Date().toISOString(), source: "gamebanana" };
+  } catch (e) {
+    console.warn(`  каталог модов: ${e.message}; берём снапшот data/mods.json`);
+    const fallback = path.join(ROOT, "data", "mods.json");
+    if (existsSync(fallback)) {
+      try {
+        return JSON.parse(await readFile(fallback, "utf8"));
+      } catch {
+        /* повреждённый снапшот — отдаём пустой каталог */
+      }
+    }
+    return { mods: [], total: 0, scanned: 0, updatedAt: new Date().toISOString(), source: "gamebanana" };
+  }
+}
+
 async function genPatches() {
   const patches = await db.patch.findMany({
     orderBy: { pubDate: "desc" },
@@ -610,6 +686,8 @@ async function mirrorImages() {
     const re = /https:\/\/[^"\\<> ]+/g;
     for (const url of text.match(re) ?? []) {
       if (/steamcommunity\.com\/profiles/.test(url)) continue;
+      // страницы модов GameBanana — это ссылки, а не картинки (превью лежат на images.gamebanana.com)
+      if (/gamebanana\.com\/(mods|games)\//.test(url)) continue;
       if (/api\.deadlock-api\.com|api\.steampowered\.com|functions\.yandexcloud|apigw\.yandexcloud/.test(url)) continue;
       if (!urls.has(url)) urls.set(url, new Set());
       urls.get(url).add(f);
@@ -676,6 +754,7 @@ async function main() {
   await writeJson("meta-history-168.json", await genMetaHistory(168));
   await writeJson("meta-history-336.json", await genMetaHistory(336));
   await writeJson("esports.json", await genEsports());
+  await writeJson("mods.json", await genMods());
   await writeJson("patches.json", await genPatches());
   await writeJson("quiz.json", await genQuiz());
 

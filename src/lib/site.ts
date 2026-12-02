@@ -92,6 +92,33 @@ export type EsportsData = {
   }[];
 };
 
+/** Мод из каталога GameBanana (Deadlock, game id 20948) */
+export type ModRow = {
+  id: number;
+  name: string;
+  url: string;
+  thumb: string;
+  author: string;
+  /** корневая категория GameBanana: Skins, HUD, Maps, … */
+  category: string;
+  /** подкатегория: для скинов — имя героя */
+  subcategory?: string;
+  likes: number;
+  views: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ModsResponse = {
+  mods: ModRow[];
+  /** всего модов у Deadlock на GameBanana */
+  total: number;
+  /** сколько записей просмотрено при сборке подборки */
+  scanned: number;
+  updatedAt: string;
+  source: string;
+};
+
 export type SyncStatus = {
   tasks: Record<string, { title: string; schedule: string; intervalMs: number; source: string }>;
   last: Record<string, { status: string; records: number; message: string; durationMs: number; at: string } | null>;
