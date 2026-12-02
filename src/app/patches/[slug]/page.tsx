@@ -4,8 +4,12 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs, PageShell } from "@/components/pages/page-shell";
 import { getPatches, sanitizeHtml, type Patch } from "@/lib/pages-data";
 import { patchSlug } from "@/lib/slugs";
+import { ShareButtons } from "@/components/site/share-buttons";
+import { Telegram } from "@/components/site/icons";
 
 export const dynamicParams = false;
+
+const SITE = "https://deadlockru.ru";
 
 function findPatch(slug: string): Patch | undefined {
   return getPatches().find((p) => patchSlug(p) === slug);
@@ -125,6 +129,29 @@ export default async function PatchPage({ params }: { params: Promise<{ slug: st
               ← Все патчи
             </Link>
           </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <span className="text-xs text-[var(--muted2)]">Поделиться:</span>
+            <ShareButtons url={`${SITE}/patches/${slug}/`} title={patch.titleRu || patch.title} />
+          </div>
+
+          <a
+            href="https://t.me/Deadlockruru"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="card-dl mt-8 flex items-center gap-3 p-4 transition-colors hover:border-[var(--accent)]"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--accent)]">
+              <Telegram className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-sm font-bold">Патчи и мета — в Telegram</span>
+              <span className="mt-0.5 block text-xs text-[var(--muted2)]">
+                Канал Deadlock//RU: новые патчи появляются через несколько минут после выхода.
+              </span>
+            </span>
+            <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">Подписаться →</span>
+          </a>
 
           <nav className="mt-8 grid gap-3 sm:grid-cols-2" aria-label="Соседние патчи">
             {prev ? (

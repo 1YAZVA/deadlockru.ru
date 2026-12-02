@@ -6,6 +6,7 @@ import type { PatchRow } from "@/lib/site";
 import { apiGet, fmtDateTime, sanitizeHtml, viaImgProxy, STATIC_MODE } from "@/lib/site";
 import { patchSlug } from "@/lib/slugs";
 import { SectionHeader, Spinner, FreshChip, countLabel } from "./shared";
+import { Telegram } from "./icons";
 
 type Filter = "all" | "patches" | "news";
 
@@ -239,6 +240,27 @@ export function NewsSection() {
           </button>
         </div>
       ) : null}
+
+      <div className="card-dl mt-8 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--accent)]">
+          <Telegram className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-base font-bold">Новый патч — сразу в Telegram</div>
+          <p className="mt-1 text-sm text-[var(--muted2)]">
+            Канал Deadlock//RU присылает разбор изменений через несколько минут после выхода — без воды и задержек.
+          </p>
+        </div>
+        <a
+          href="https://t.me/Deadlockruru"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0D1110] transition-opacity hover:opacity-90"
+        >
+          <Telegram className="h-4 w-4" />
+          Подписаться
+        </a>
+      </div>
     </section>
   );
 }

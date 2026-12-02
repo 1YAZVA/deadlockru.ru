@@ -363,7 +363,9 @@ export function buildPost(item) {
   const url = `${SITE}/patches/${patchSlug(item)}/`;
   const kind = item.isPatch ? "🛠 <b>Патч Deadlock</b>" : "📰 <b>Новость Deadlock</b>";
   const header = `${kind}\n<b>${escapeHtml(title)}</b>${date ? `\n<i>${escapeHtml(date)}</i>` : ""}`;
-  const footer = `\n\n<a href="${url}">Читать полностью на deadlockru.ru</a>`;
+  // хэштеги помогают находить канал по поиску Telegram («патч Deadlock»)
+  const hashtags = item.isPatch ? "#патч #Deadlock" : "#новости #Deadlock";
+  const footer = `\n\n<a href="${url}">Читать полностью на deadlockru.ru</a>\n${hashtags}`;
 
   const chunks = renderBlocks(parsePatch(item.contentRu || item.content));
 
@@ -452,11 +454,21 @@ async function tg(method, payload) {
 
 async function send(item) {
   const { text } = buildPost(item);
+  const url = `${SITE}/patches/${patchSlug(item)}/`;
   await tg("sendMessage", {
     chat_id: CHAT_ID,
     text,
     parse_mode: "HTML",
     link_preview_options: { is_disabled: false },
+    // кнопки под постом: страница патча (полный список изменений) и мета сайта
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: item.isPatch ? "📖 Открыть патч" : "📖 Открыть новость", url },
+          { text: "📊 Мета и винрейты", url: `${SITE}/#meta` },
+        ],
+      ],
+    },
   });
 }
 
