@@ -105,6 +105,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("all");
   const [sub, setSub] = useState<string | null>(null);
+  const [subsExpanded, setSubsExpanded] = useState(false);
   const [sort, setSort] = useState<SortKey>("popular");
   const [visible, setVisible] = useState(PAGE_STEP);
 
@@ -273,6 +274,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
               onClick={() => {
                 setCategory("all");
                 setSub(null);
+                setSubsExpanded(false);
               }}
               className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${category === "all" ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted2)] hover:text-[var(--ink)]"}`}
             >
@@ -288,6 +290,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
                   onClick={() => {
                     setCategory(en);
                     setSub(null);
+                    setSubsExpanded(false);
                   }}
                   className="rounded-full border px-3 py-1.5 text-xs transition-colors"
                   style={{
@@ -324,7 +327,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
                 ) : null}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {subItems.map(({ key, count, label, icon }) => {
+                {(subsExpanded ? subItems : subItems.slice(0, 18)).map(({ key, count, label, icon }) => {
                   const active = sub === key;
                   return (
                     <button
@@ -346,6 +349,15 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
                     </button>
                   );
                 })}
+                {subItems.length > 18 ? (
+                  <button
+                    type="button"
+                    onClick={() => setSubsExpanded((v) => !v)}
+                    className="rounded-full border border-dashed border-[var(--line)] px-2.5 py-1 text-xs text-[var(--muted2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  >
+                    {subsExpanded ? "Свернуть" : `Ещё ${fmtInt(subItems.length - 18)}`}
+                  </button>
+                ) : null}
               </div>
             </div>
           ) : null}
