@@ -164,7 +164,7 @@ export default function Page() {
             {tab === "heroes" ? <HeroesSection heroes={heroes} onOpenHero={openHero} /> : null}
             {tab === "meta" ? <MetaSection meta={meta} heroes={heroes} onOpenHero={openHero} /> : null}
             {tab === "items" ? <ItemsSection items={items} /> : null}
-            {tab === "mods" ? <ModsSection /> : null}
+            {tab === "mods" ? <ModsSection heroes={heroes} /> : null}
             {tab === "leaderboard" ? <LeaderboardSection heroes={heroes} /> : null}
             {tab === "esports" ? <EsportsSection /> : null}
             {tab === "guides" ? <GuidesSection heroes={heroes} onOpenHero={openHero} /> : null}

@@ -2,17 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ExternalLink, Eye, Heart, Search } from "lucide-react";
-import type { ModRow, ModsResponse } from "@/lib/site";
+import type { HeroRow, ModRow, ModsResponse } from "@/lib/site";
 import { apiGet, fmtDate, fmtInt, viaImgProxy } from "@/lib/site";
 import { EmptyState, FreshChip, SectionHeader, Spinner, countLabel } from "./shared";
 
 /**
  * Каталог модов Deadlock с GameBanana.
  *
- * Данные и превью приезжают статическим снапшотом (/api/mods.json), который
- * собирается при деплое: так вкладка не зависит от доступности GameBanana
- * у посетителя, а картинки зеркалируются на наш домен. Файлы модов мы не
- * храним — карточка ведёт на страницу мода на GameBanana.
+ * Данные приезжают статическим снапшотом (/api/mods.json), который собирается
+ * при деплое (весь каталог GameBanana, ~6 тыс. модов). Превью грузятся лениво
+ * с CDN GameBanana, файлы модов мы не храним — карточка ведёт на GameBanana.
+ * Герои приходят из page.tsx, поэтому подфильтр скинов показывает русские
+ * имена и иконки без дополнительного запроса.
  */
 
 const CATEGORY_RU: Record<string, string> = {
@@ -43,6 +44,36 @@ type SortKey = "popular" | "new" | "updated";
 
 const PAGE_STEP = 24;
 
+/** Разные написания подкатегорий GameBanana → имя героя в нашей базе. */
+const HERO_ALIAS: Record<string, string> = {
+  doorman: "the doorman",
+  "ratking flag": "rat king",
+  ratking: "rat king",
+};
+
+/** Русские подписи для не-геройских подкатегорий GameBanana. */
+const SUB_RU: Record<string, string> = {
+  "Character HUD": "Интерфейс героя",
+  "Items HUD": "Интерфейс предметов",
+  Gameplay: "Геймплей",
+  Cursors: "Курсоры",
+  "Soul Container": "Контейнеры душ",
+  Hideout: "Убежище",
+  Breakables: "Разрушаемые объекты",
+  "Spirit Urn": "Урна духов",
+  "Active Items": "Активные предметы",
+  "Sinner's Sacrifice": "Жертва грешника",
+  Troopers: "Крипы",
+  NPCs: "NPC",
+  Midboss: "Мидбосс",
+  Haunts: "Призраки",
+  Patrons: "Патроны",
+  Guardian: "Страж",
+  Walker: "Шагатель",
+  Accessibility: "Доступность",
+  "Faithful/Vanilla+": "Ваниль / Faithful+",
+};
+
 function catLabel(en: string) {
   return CATEGORY_RU[en] ?? en;
 }
@@ -67,12 +98,13 @@ function ModThumb({ mod }: { mod: ModRow }) {
   );
 }
 
-export function ModsSection() {
+export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
   const [data, setData] = useState<ModsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("all");
+  const [sub, setSub] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("popular");
   const [visible, setVisible] = useState(PAGE_STEP);
 
@@ -86,7 +118,7 @@ export function ModsSection() {
   // смена фильтра/поиска/сортировки — снова показываем первую страницу
   useEffect(() => {
     setVisible(PAGE_STEP);
-  }, [q, category, sort]);
+  }, [q, category, sub, sort]);
 
   const categories = useMemo(() => {
     const map = new Map<string, number>();
@@ -94,10 +126,67 @@ export function ModsSection() {
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   }, [data]);
 
+  const heroByName = useMemo(() => {
+    const map = new Map<string, HeroRow>();
+    for (const h of heroes) map.set(h.name.toLowerCase(), h);
+    return map;
+  }, [heroes]);
+
+  // Приводим подкатегорию к одному ключу: герои — к имени из нашей базы,
+  // опечатку GameBanana «Faithul/Vanilla+» — к правильному варианту.
+  const canonSub = useMemo(() => {
+    const cache = new Map<string, string>();
+    return (raw?: string | null) => {
+      const src = (raw ?? "").trim();
+      const hit = cache.get(src);
+      if (hit !== undefined) return hit;
+      const key = src.toLowerCase();
+      const hero = heroByName.get(HERO_ALIAS[key] ?? key);
+      const canon = hero
+        ? `hero:${hero.name}`
+        : key === "faithul/vanilla+"
+          ? "Faithful/Vanilla+"
+          : src;
+      cache.set(src, canon);
+      return canon;
+    };
+  }, [heroByName]);
+
+  // Подфильтры категории: герои для скинов/моделей, разделы для интерфейса
+  const subItems = useMemo(() => {
+    if (category === "all") return [];
+    const map = new Map<string, number>();
+    for (const m of data?.mods ?? []) {
+      if (m.category !== category) continue;
+      const key = canonSub(m.subcategory);
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return [...map.entries()]
+      .map(([key, count]) => {
+        if (key.startsWith("hero:")) {
+          const name = key.slice(5);
+          const hero = heroByName.get(name.toLowerCase());
+          return { key, count, label: hero?.nameRu || name, icon: hero?.iconSmall || "" };
+        }
+        const empty = key ? SUB_RU[key] ?? key : category === "Skins" ? "Герой не указан" : "Не указано";
+        return { key, count, label: empty, icon: "" };
+      })
+      .sort((a, b) => {
+        // сначала герои, потом служебные подкатегории и «не указано»
+        const ah = a.key.startsWith("hero:");
+        const bh = b.key.startsWith("hero:");
+        if (ah !== bh) return ah ? -1 : 1;
+        if (!a.key && b.key) return 1;
+        if (a.key && !b.key) return -1;
+        return b.count - a.count;
+      });
+  }, [data, category, canonSub, heroByName]);
+
   const list = useMemo(() => {
     const ql = q.trim().toLowerCase();
     let arr = data?.mods ?? [];
     if (category !== "all") arr = arr.filter((m) => m.category === category);
+    if (sub) arr = arr.filter((m) => canonSub(m.subcategory) === sub);
     if (ql) {
       arr = arr.filter((m) =>
         [m.name, m.author, m.subcategory, catLabel(m.category)]
@@ -112,7 +201,7 @@ export function ModsSection() {
     if (sort === "new") arr.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
     if (sort === "updated") arr.sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
     return arr;
-  }, [data, q, category, sort]);
+  }, [data, q, category, sub, sort, canonSub]);
 
   const shown = list.slice(0, visible);
 
@@ -181,7 +270,10 @@ export function ModsSection() {
           <div className="mb-6 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setCategory("all")}
+              onClick={() => {
+                setCategory("all");
+                setSub(null);
+              }}
               className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${category === "all" ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--muted2)] hover:text-[var(--ink)]"}`}
             >
               Все · {fmtInt(data.mods.length)}
@@ -193,7 +285,10 @@ export function ModsSection() {
                 <button
                   key={en}
                   type="button"
-                  onClick={() => setCategory(en)}
+                  onClick={() => {
+                    setCategory(en);
+                    setSub(null);
+                  }}
                   className="rounded-full border px-3 py-1.5 text-xs transition-colors"
                   style={{
                     borderColor: active ? color : "var(--line)",
@@ -206,6 +301,54 @@ export function ModsSection() {
               );
             })}
           </div>
+
+          {category !== "all" && subItems.length > 1 ? (
+            <div className="mb-6 rounded-xl border border-[var(--line)] bg-[var(--panel2)] p-3">
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted2)]">
+                  {category === "Skins" ? "Герой" : "Подкатегория"}
+                </span>
+                <span className="text-[11px] text-[var(--muted2)]">
+                  {sub
+                    ? `выбрано: ${subItems.find((s) => s.key === sub)?.label ?? "—"}`
+                    : "выберите, чтобы сузить подборку"}
+                </span>
+                {sub ? (
+                  <button
+                    type="button"
+                    onClick={() => setSub(null)}
+                    className="text-[11px] text-[var(--accent)] hover:underline"
+                  >
+                    сбросить
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {subItems.map(({ key, count, label, icon }) => {
+                  const active = sub === key;
+                  return (
+                    <button
+                      key={key || "none"}
+                      type="button"
+                      onClick={() => setSub(active ? null : key)}
+                      title={label}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                        active
+                          ? "border-[var(--accent)] font-semibold text-[var(--accent)]"
+                          : "border-[var(--line)] text-[var(--muted2)] hover:border-[var(--accent)] hover:text-[var(--ink)]"
+                      }`}
+                      style={active ? { background: "color-mix(in srgb, currentColor 12%, transparent)" } : undefined}
+                    >
+                      {icon ? (
+                        <img src={icon} alt="" loading="lazy" className="h-4 w-4 rounded-full object-cover" />
+                      ) : null}
+                      {label} · {fmtInt(count)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
 
           {shown.length === 0 ? (
             <EmptyState title="Ничего не найдено" hint="Попробуйте другое название, героя или категорию." />
