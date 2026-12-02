@@ -153,6 +153,26 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
     };
   }, [heroByName]);
 
+  // Человеческая подпись подкатегории: русское имя героя или наш перевод
+  const subLabel = useMemo(() => {
+    const cache = new Map<string, string>();
+    return (raw?: string | null) => {
+      const src = (raw ?? "").trim();
+      const hit = cache.get(src);
+      if (hit !== undefined) return hit;
+      const key = canonSub(src);
+      let label = "";
+      if (key.startsWith("hero:")) {
+        const name = key.slice(5);
+        label = heroByName.get(name.toLowerCase())?.nameRu || name;
+      } else if (key) {
+        label = SUB_RU[key] ?? key;
+      }
+      cache.set(src, label);
+      return label;
+    };
+  }, [canonSub, heroByName]);
+
   // Подфильтры категории: герои для скинов/моделей, разделы для интерфейса
   const subItems = useMemo(() => {
     if (category === "all") return [];
@@ -190,7 +210,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
     if (sub) arr = arr.filter((m) => canonSub(m.subcategory) === sub);
     if (ql) {
       arr = arr.filter((m) =>
-        [m.name, m.author, m.subcategory, catLabel(m.category)]
+        [m.name, m.author, m.subcategory, subLabel(m.subcategory), catLabel(m.category)]
           .filter(Boolean)
           .join(" ")
           .toLowerCase()
@@ -202,7 +222,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
     if (sort === "new") arr.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
     if (sort === "updated") arr.sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
     return arr;
-  }, [data, q, category, sub, sort, canonSub]);
+  }, [data, q, category, sub, sort, canonSub, subLabel]);
 
   const shown = list.slice(0, visible);
 
@@ -390,7 +410,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
                         {m.name}
                       </h3>
                       <div className="mt-1 truncate text-[11px] text-[var(--muted2)]">
-                        {m.subcategory ? `${m.subcategory} · ` : ""}
+                        {subLabel(m.subcategory) ? `${subLabel(m.subcategory)} · ` : ""}
                         {m.author || "неизвестный автор"}
                       </div>
                       <div className="mt-auto flex items-center gap-3 pt-3 text-[11px] text-[var(--muted2)]">
