@@ -428,10 +428,13 @@ async function genEsports() {
 }
 
 async function genMods() {
-  // GameBanana API v11, игра Deadlock (id 20948): 14 страниц ленты по 15 свежих модов.
+  // GameBanana API v11, игра Deadlock (id 20948): забираем ВЕСЬ каталог модов.
+  // API отдаёт максимум 50 записей на страницу, поэтому сначала узнаём общее
+  // число записей, затем качаем все страницы параллельно (сейчас ≈141 страница).
   // Ошибка сети не должна ронять деплой — используем снапшот data/mods.json.
   const GAME_ID = 20948;
-  const PAGES = 14;
+  const PER_PAGE = 50;
+  const MAX_PAGES = 250; // предохранитель: ~12 500 модов
   const toIso = (ts) => (ts ? new Date(ts * 1000).toISOString() : new Date(0).toISOString());
   const norm = (m) => {
     if (!m._idRow || !m._sName || !m._sProfileUrl) return null;
@@ -454,40 +457,60 @@ async function genMods() {
     };
   };
 
+  const fetchPage = async (page) => {
+    const url =
+      `https://gamebanana.com/apiv11/Mod/Index?_nPage=${page}&_nPerpage=${PER_PAGE}` +
+      `&_aFilters%5BGeneric_Game%5D=${GAME_ID}`;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 30_000);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal, headers: { "User-Agent": UA } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (e) {
+        lastErr = e;
+        if (attempt < 4) {
+          console.warn(`  GameBanana стр. ${page}, попытка ${attempt}: ${e.message}`);
+          await new Promise((r) => setTimeout(r, 1200 * attempt));
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw lastErr ?? new Error("GameBanana недоступен");
+  };
+
   try {
+    const first = await fetchPage(1);
+    const total = first._aMetadata?._nRecordCount ?? 0;
+    if (!total) throw new Error("GameBanana не сообщил число модов");
+    const pages = Math.min(MAX_PAGES, Math.ceil(total / PER_PAGE));
+    const fetched = new Map([[1, first]]);
+    const queue = Array.from({ length: pages - 1 }, (_, i) => i + 2);
+    let done = 1;
+    await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        while (queue.length) {
+          const page = queue.shift();
+          fetched.set(page, await fetchPage(page));
+          if (++done % 40 === 0) console.log(`  моды: ${done}/${pages} страниц`);
+        }
+      })
+    );
+
     const mods = [];
     const seen = new Set();
-    let total = 0;
-    for (let page = 1; page <= PAGES; page++) {
-      const url =
-        `https://gamebanana.com/apiv11/Game/${GAME_ID}/Subfeed?_nPage=${page}` +
-        `&_csvModelInclusions=Mod`;
-      let data = null;
-      let lastErr = null;
-      for (let attempt = 1; attempt <= 3 && !data; attempt++) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 30_000);
-        try {
-          const res = await fetch(url, { signal: ctrl.signal, headers: { "User-Agent": UA } });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          data = await res.json();
-        } catch (e) {
-          lastErr = e;
-          console.warn(`  GameBanana стр. ${page}, попытка ${attempt}: ${e.message}`);
-          await new Promise((r) => setTimeout(r, 1500 * attempt));
-        } finally {
-          clearTimeout(timer);
-        }
-      }
-      if (!data) throw lastErr ?? new Error("GameBanana недоступен");
-      total = Math.max(total, data._aMetadata?._nRecordCount ?? 0);
-      for (const raw of data._aRecords ?? []) {
+    for (let page = 1; page <= pages; page++) {
+      for (const raw of fetched.get(page)?._aRecords ?? []) {
         if (seen.has(raw._idRow)) continue;
         seen.add(raw._idRow);
         const m = norm(raw);
         if (m) mods.push(m);
       }
     }
+    console.log(`  моды: ${mods.length} в каталоге, ${total} всего на GameBanana (${pages} стр.)`);
     return { mods, total, scanned: seen.size, updatedAt: new Date().toISOString(), source: "gamebanana" };
   } catch (e) {
     console.warn(`  каталог модов: ${e.message}; берём снапшот data/mods.json`);
@@ -686,8 +709,11 @@ async function mirrorImages() {
     const re = /https:\/\/[^"\\<> ]+/g;
     for (const url of text.match(re) ?? []) {
       if (/steamcommunity\.com\/profiles/.test(url)) continue;
-      // страницы модов GameBanana — это ссылки, а не картинки (превью лежат на images.gamebanana.com)
+      // страницы модов GameBanana — это ссылки, а не картинки
       if (/gamebanana\.com\/(mods|games)\//.test(url)) continue;
+      // превью модов не зеркалируем: каталог огромный (~6 тыс. картинок, сотни МБ),
+      // CDN GameBanana отдаёт их напрямую и кэширует на своей стороне
+      if (/images\.gamebanana\.com/.test(url)) continue;
       if (/api\.deadlock-api\.com|api\.steampowered\.com|functions\.yandexcloud|apigw\.yandexcloud/.test(url)) continue;
       if (!urls.has(url)) urls.set(url, new Set());
       urls.get(url).add(f);

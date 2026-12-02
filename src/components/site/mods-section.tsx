@@ -121,7 +121,7 @@ export function ModsSection() {
       <SectionHeader
         kicker="Сообщество GameBanana"
         title="Моды Deadlock"
-        lead="Скины, интерфейс, звуки и геймплейные модификации с GameBanana — крупнейшей базы модов. Подборка обновляется при каждой сборке сайта, превью хранятся у нас, а файлы скачиваются на GameBanana."
+        lead="Скины, интерфейс, звуки и геймплейные модификации с GameBanana — крупнейшей базы модов. Здесь весь каталог модов Deadlock: подборка обновляется при каждой сборке сайта, превью подгружаются с CDN GameBanana, а файлы скачиваются на GameBanana."
         right={
           <div className="flex flex-wrap items-center gap-2">
             <a
@@ -257,7 +257,7 @@ export function ModsSection() {
           )}
 
           {visible < list.length ? (
-            <div className="mt-6 flex justify-center">
+            <div className="mt-6 flex flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={() => setVisible((v) => v + PAGE_STEP)}
@@ -265,6 +265,9 @@ export function ModsSection() {
               >
                 Показать ещё {Math.min(PAGE_STEP, list.length - visible)}
               </button>
+              <span className="text-xs text-[var(--muted2)]">
+                Показано {fmtInt(shown.length)} из {fmtInt(list.length)}
+              </span>
             </div>
           ) : null}
 
