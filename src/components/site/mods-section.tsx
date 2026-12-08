@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ExternalLink, Eye, Heart, Search } from "lucide-react";
+import { CalendarDays, Download, ExternalLink, Eye, Github, Heart, Search } from "lucide-react";
 import type { HeroRow, ModRow, ModsResponse } from "@/lib/site";
 import { apiGet, fmtDate, fmtInt, viaImgProxy } from "@/lib/site";
 import { EmptyState, FreshChip, SectionHeader, Spinner, countLabel } from "./shared";
@@ -76,6 +76,108 @@ const SUB_RU: Record<string, string> = {
 
 function catLabel(en: string) {
   return CATEGORY_RU[en] ?? en;
+}
+
+const DLMM_REPO = "https://github.com/1YAZVA/Deadlock-Mod-Manager";
+const DLMM_SETUP = `${DLMM_REPO}/releases/latest/download/Setup_DLMM.exe`;
+const DLMM_PORTABLE = `${DLMM_REPO}/releases/latest/download/DeadlockModManager-Portable-win64.zip`;
+const DLMM_FEATURES = ["Каталог GameBanana", "Установка .vpk в один клик", "Запуск с модами и в ваниле", "Без Python"];
+
+/** Клик по скачиванию — цель Метрики. Если счётчика нет, ссылка всё равно работает. */
+function trackDlmm(where: string) {
+  try {
+    const w = window as unknown as {
+      ym?: (id: number, action: string, goal: string, params?: Record<string, unknown>) => void;
+    };
+    w.ym?.(114300683, "reachGoal", "dlmm_download", { where });
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Витрина нашего Deadlock Mod Manager: приложение ставит моды с GameBanana
+ * в один клик. Ссылки ведут на latest-релиз, поэтому руками обновлять
+ * версию на сайте не нужно — достаточно выпустить новый релиз на GitHub.
+ */
+function DlmmPromo() {
+  return (
+    <div
+      className="card-dl relative mb-6 overflow-hidden p-5 sm:p-6"
+      style={{ borderColor: "color-mix(in srgb, var(--accent) 34%, var(--line))" }}
+    >
+      <div
+        className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full opacity-[0.14] blur-3xl"
+        style={{ background: "var(--accent)" }}
+        aria-hidden
+      />
+      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+        <img
+          src="/dlmm/logo.png"
+          alt="Логотип Deadlock Mod Manager"
+          width={88}
+          height={88}
+          className="h-[72px] w-[72px] shrink-0 rounded-2xl border border-[var(--line)] bg-[#0d1110] object-contain p-1.5 sm:h-[88px] sm:w-[88px]"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
+              Наше приложение
+            </span>
+            <span className="rounded-full border border-[var(--ok)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--ok)]">
+              Бесплатно · открытый код
+            </span>
+          </div>
+          <h3 className="mt-1 font-display text-xl font-bold sm:text-2xl">Deadlock Mod Manager</h3>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--muted2)]">
+            Ставит моды с GameBanana в один клик: сам скачивает и распаковывает <b>.vpk</b> в папку игры,
+            включает и отключает моды, запускает Deadlock с модами или в ваниле. Python и другие программы
+            не нужны — всё внутри установщика.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {DLMM_FEATURES.map((f) => (
+              <span
+                key={f}
+                className="rounded-full border border-[var(--line)] bg-[var(--panel2)] px-2.5 py-1 text-[11px] text-[var(--muted2)]"
+              >
+                {f}
+              </span>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <a
+              href={DLMM_SETUP}
+              onClick={() => trackDlmm("setup")}
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0D1110] transition hover:brightness-110"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              Скачать для Windows · 30 МБ
+            </a>
+            <a
+              href={DLMM_PORTABLE}
+              onClick={() => trackDlmm("portable")}
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-3.5 py-2 text-sm text-[var(--muted2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              Портативная · 42 МБ
+            </a>
+            <a
+              href={DLMM_REPO}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackDlmm("github")}
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-3.5 py-2 text-sm text-[var(--muted2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <Github className="h-4 w-4" aria-hidden />
+              GitHub
+            </a>
+          </div>
+          <p className="mt-2 text-[11px] text-[var(--muted2)]">
+            Windows 10/11 · установщик без прав администратора · последняя версия с GitHub · лицензия MIT
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function ModThumb({ mod }: { mod: ModRow }) {
@@ -231,7 +333,7 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
       <SectionHeader
         kicker="Сообщество GameBanana"
         title="Моды Deadlock"
-        lead="Скины, интерфейс, звуки и геймплейные модификации с GameBanana — крупнейшей базы модов. Здесь весь каталог модов Deadlock: подборка обновляется при каждой сборке сайта, превью подгружаются с CDN GameBanana, а файлы скачиваются на GameBanana."
+        lead="Скины, интерфейс, звуки и геймплейные модификации с GameBanana — крупнейшей базы модов. Здесь весь каталог модов Deadlock с фильтрами по категориям и героям. Ставить моды удобнее через наш Deadlock Mod Manager — он скачивает и распаковывает их в один клик."
         right={
           <div className="flex flex-wrap items-center gap-2">
             <a
@@ -246,6 +348,8 @@ export function ModsSection({ heroes }: { heroes: HeroRow[] }) {
           </div>
         }
       />
+
+      <DlmmPromo />
 
       {loading ? (
         <Spinner label="Загружаем каталог модов…" />

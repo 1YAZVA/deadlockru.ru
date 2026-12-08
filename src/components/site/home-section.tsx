@@ -305,7 +305,7 @@ export function HomeSection({
             {[
               { tab: "heroes" as TabKey, icon: Users, cls: "card-spirit", color: "var(--spirit)", t: "Герои", d: `${state ? fmtInt(state.counts.heroes) : "42"} героя: статы, роль, карточка и советы, винрейты, контрпики, топ-предметы и автобилды из матчей.` },
               { tab: "items" as TabKey, icon: ShoppingBag, cls: "card-weapon", color: "var(--weapon)", t: "Предметы", d: "Магазин как в игре: тиры I–IV, категории Оружие / Спиритизм / Живучесть, цены и глобальный винрейт каждого предмета." },
-              { tab: "mods" as TabKey, icon: Blocks, cls: "card-spirit", color: "var(--spirit)", t: "Моды", d: "Скины, интерфейс, звуки и геймплейные модификации с GameBanana: превью, авторы, лайки и переход к скачиванию." },
+              { tab: "mods" as TabKey, icon: Blocks, cls: "card-spirit", color: "var(--spirit)", t: "Моды", d: "Весь каталог GameBanana: скины, интерфейс, звуки и геймплей с фильтрами по героям. Установка — через наш Deadlock Mod Manager в один клик." },
               { tab: "leaderboard" as TabKey, icon: Trophy, cls: "card-gold", color: "var(--accent)", t: "Лидерборд", d: "Топ-игроки пяти регионов, поиск, подиум, топ героев в рейтинге. Обновляется каждые 30 минут." },
               { tab: "esports" as TabKey, icon: Shield, cls: "card-danger", color: "var(--danger)", t: "Киберспорт", d: "Турниры, команды и расписание матчей: от студенческой лиги DCS до первого LAN — Guildlock Invitational." },
               { tab: "guides" as TabKey, icon: BookOpen, cls: "card-vitality", color: "var(--vitality)", t: "Гайды", d: "Авто-гайды по каждому герою: способности с цифрами, сильные и слабые матчапы, билд по стадиям игры." },

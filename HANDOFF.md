@@ -22,7 +22,8 @@ npm run dev            # → http://localhost:3000
 ## Структура
 - `src/app/page.tsx` — хеш-навигация вкладок + History API (кнопка «Назад» работает: вкладки через pushState+hashchange, карточка героя через history.state.dlHero)
 - `src/app/globals.css` — вся дизайн-система: золото `--accent:#C8A96A`, `--panel/--panel2/--line/--muted2/--ok/--danger`, классы `card-dl`, `container-dl`, `SectionHeader`, стили рулетки (`.rl-*`), квиза (`.qz-*`), рангов, новостей
-- `src/components/site/` — секции вкладок + `roulette.tsx` (рулетка героев с рандом-билдом, вкладом, звуком, конфетти) + 6 инструментов (`tool-compare/builder/patch-impact/live/quiz/sync`) + `mods-section.tsx` (полный каталог модов GameBanana: категории, подфильтр по герою с русскими именами и иконками)
+- `src/components/site/` — секции вкладок + `roulette.tsx` (рулетка героев с рандом-билдом, вкладом, звуком, конфетти) + 6 инструментов (`tool-compare/builder/patch-impact/live/quiz/sync`) + `mods-section.tsx` (полный каталог модов GameBanana: категории, подфильтр по герою с русскими именами и иконками, витрина нашего Deadlock Mod Manager)
+- `public/dlmm/logo.png` — логотип Deadlock Mod Manager (256×256, из `tools/logo_data.py` репозитория DLMM). Витрина в «Модах» ведёт на latest-релиз GitHub (`releases/latest/download/Setup_DLMM.exe` и портативный zip), версию на сайте обновлять не нужно; клики пишутся в Метрику целью `dlmm_download`
 - `src/app/api/` — роуты: `heroes, hero/[id], items, meta, leaderboard, live, patches, esports, mods, player, search, state, sync, quiz, img` (img — прокси картинок с кэшем `.img-cache`)
 - `src/lib/site.ts` — типы, форматтеры, `viaImgProxy`, `apiGet`, `sanitizeHtml`, RU-словари рангов
 - `prisma/schema.prisma` — модели (Hero, Item, HeroStat, HeroExtra, Patch, Leaderboard, Esports...). Русская локализация способностей лежит в таблице Item (type="ability", поля nameRu/descriptionRu)
