@@ -24,8 +24,9 @@ const MAIN_RAW =
   "https://raw.githubusercontent.com/1YAZVA/deadlockru.ru/main/data/live.json";
 const LIVE_API =
   "https://api.github.com/repos/1YAZVA/deadlockru.ru/contents/data/live.json?ref=live";
-/** Ниже этого возраста снапшот считаем свежим и лишние запросы не делаем. */
-const FRESH_MS = 4 * 60_000;
+/** Ниже этого возраста снапшот считаем свежим и лишние запросы не делаем.
+ *  Сторож пишет раз в 5 минут, поэтому 8 минут — это «ровно один пропуск». */
+const FRESH_MS = 8 * 60_000;
 const REQUEST_MS = 8_000;
 
 function timeoutSignal(ms: number): AbortSignal {
