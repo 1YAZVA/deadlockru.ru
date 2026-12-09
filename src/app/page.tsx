@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { HeroRow, ItemRow, MetaResponse, StateData } from "@/lib/site";
 import { apiGet } from "@/lib/site";
+import { fetchLiveOnline, type LiveOnline } from "@/lib/live-online";
 import { SiteHeader, type TabKey } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { HomeSection } from "@/components/site/home-section";
@@ -50,6 +51,7 @@ export default function Page() {
   const [loading, setLoading] = useState(true);
   const [heroDialog, setHeroDialog] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [liveOnline, setLiveOnline] = useState<LiveOnline | null>(null);
 
   const navigate = useCallback((t: TabKey) => {
     tabRef.current = t;
@@ -114,6 +116,53 @@ export default function Page() {
     return () => clearInterval(t);
   }, []);
 
+  // Онлайн обновляем отдельно: state.json статический и живёт до следующего
+  // деплоя, а Steam меняет число каждые пару минут. Раз в минуту тянем
+  // свежий снапшот (ветка live → main → Яндекс-функция) и берём самый новый.
+  useEffect(() => {
+    let alive = true;
+    const pull = async () => {
+      const v = await fetchLiveOnline();
+      if (!alive || !v) return;
+      setLiveOnline((prev) =>
+        !prev || new Date(v.at).getTime() > new Date(prev.at).getTime() ? v : prev
+      );
+    };
+    pull();
+    const t = setInterval(pull, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") pull();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  // Свежий онлайн подмешиваем в state: шапка и главная продолжают читать
+  // state.online и ничего не знают про отдельный источник.
+  const stateView = useMemo(() => {
+    if (!state) return state;
+    const online =
+      !liveOnline
+        ? state.online
+        : !state.online
+          ? liveOnline
+          : new Date(liveOnline.at).getTime() >= new Date(state.online.at).getTime()
+            ? liveOnline
+            : state.online;
+    if (!online) return state;
+    const last = state.onlineHistory[state.onlineHistory.length - 1];
+    const append =
+      !last || new Date(online.at).getTime() - new Date(last.at).getTime() > 30_000;
+    const onlineHistory = append
+      ? [...state.onlineHistory, { count: online.count, at: online.at }].slice(-4400)
+      : state.onlineHistory;
+    return { ...state, online, onlineHistory };
+  }, [state, liveOnline]);
+
   const lastSyncAt = useMemo(() => {
     if (!state?.sync) return null;
     const times = Object.values(state.sync)
@@ -141,7 +190,7 @@ export default function Page() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader active={tab} onNavigate={navigate} online={state?.online ?? null} />
+      <SiteHeader active={tab} onNavigate={navigate} online={stateView?.online ?? null} />
 
       {/* pb-10 — гарантированный зазор между контентом раздела и футером,
           чтобы нижняя карточка/баннер не прилипали к подвалу сайта */}
@@ -159,7 +208,7 @@ export default function Page() {
           </div>
         ) : (
           <div key={tab} className="fade-in">
-            {tab === "home" ? <HomeSection state={state} heroes={heroes} meta={meta} onNavigate={navigate} onOpenHero={openHero} /> : null}
+            {tab === "home" ? <HomeSection state={stateView} heroes={heroes} meta={meta} onNavigate={navigate} onOpenHero={openHero} /> : null}
             {tab === "news" ? <NewsSection /> : null}
             {tab === "heroes" ? <HeroesSection heroes={heroes} onOpenHero={openHero} /> : null}
             {tab === "meta" ? <MetaSection meta={meta} heroes={heroes} onOpenHero={openHero} /> : null}

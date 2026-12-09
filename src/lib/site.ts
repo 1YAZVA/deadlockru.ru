@@ -159,9 +159,15 @@ function mapStaticUrl(url: string): string {
   const path = qi === -1 ? url : url.slice(0, qi);
   const params = new URLSearchParams(qi === -1 ? "" : url.slice(qi + 1));
 
-  // живые моторчики — всегда на удалённом API (функция Яндекс.Облака)
-  if (path === "/api/player") return `${REMOTE_API}/api/player${qi === -1 ? "" : url.slice(qi)}`;
-  if (path === "/api/search") return `${REMOTE_API}/api/search${qi === -1 ? "" : url.slice(qi)}`;
+  // живые моторчики — всегда на удалённом API (функция Яндекс.Облака).
+  // Yandex Functions не поддерживают подпути у прямого URL функции, поэтому
+  // путь передаём query-параметром ?path=... (так же, как /health в функции).
+  if (path === "/api/player") {
+    return `${REMOTE_API}?path=${encodeURIComponent("/api/player")}${qi === -1 ? "" : "&" + url.slice(qi + 1)}`;
+  }
+  if (path === "/api/search") {
+    return `${REMOTE_API}?path=${encodeURIComponent("/api/search")}${qi === -1 ? "" : "&" + url.slice(qi + 1)}`;
+  }
 
   // /api/hero/123 → /api/hero/123.json
   if (path.startsWith("/api/hero/")) return `${path}.json`;

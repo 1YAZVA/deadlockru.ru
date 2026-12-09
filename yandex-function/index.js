@@ -6,6 +6,7 @@
  *   GET /api/player?phase=resolve&input=... | &account_id=...
  *   GET /api/player?phase=stats&account_id=...
  *   GET /api/search?q=...
+ *   GET /api/online  (текущий онлайн Deadlock в Steam + суточный пик)
  *   GET /health
  *
  * Почему функция: браузер посетителя из РФ не всегда дозванивается до
@@ -20,6 +21,17 @@ const API = "https://api.deadlock-api.com/v1";
 const STEAM64_BASE = 76561197960265728n;
 const UA = "DeadlockRU-portal/1.0 (player stats)";
 const CACHE_TTL = 10 * 60_000;
+
+// Онлайн Steam: nConcurrentInGame со страницы магазина + пик из ChartsService.
+// Valve скрыла player_count в ISteamUserStats, поэтому страница магазина —
+// единственный публичный источник живого числа.
+const STEAM_APP_ID = 1422450;
+const STORE_CHARTS_URL = "https://store.steampowered.com/charts/mostplayed";
+const STEAM_CHARTS_URL = "https://api.steampowered.com/ISteamChartsService/GetMostPlayedGames/v1/";
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+const ONLINE_TTL = 60_000;
+let onlineCache = null; // { at, body }
 
 // ---------- кэш в памяти экземпляра ----------
 
@@ -53,6 +65,21 @@ async function fetchJson(url, timeoutMs = 20000) {
     const res = await fetch(url, { signal: ctrl.signal, headers: { "User-Agent": UA } });
     if (!res.ok) throw new Error(`HTTP ${res.status} @ ${url}`);
     return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchText(url, timeoutMs = 15000, userAgent = BROWSER_UA) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      headers: { "User-Agent": userAgent, "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8" },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} @ ${url}`);
+    return await res.text();
   } finally {
     clearTimeout(timer);
   }
@@ -334,6 +361,48 @@ async function handleSearch(sp) {
   }
 }
 
+// ---------- /api/online (живой онлайн Steam) ----------
+
+async function handleOnline() {
+  if (onlineCache && Date.now() - onlineCache.at < ONLINE_TTL) {
+    return { status: 200, body: onlineCache.body };
+  }
+
+  let live = null;
+  let peak = null;
+
+  try {
+    const html = await fetchText(STORE_CHARTS_URL, 15000);
+    // в HTML кавычки экранированы (\"appid\":1422450 ... nConcurrentInGame\":150773)
+    const m = html.match(
+      new RegExp(`${STEAM_APP_ID}.{0,280}?nConcurrentInGame\\\\?"?:\\s*(\\d+)`, "s")
+    );
+    if (m) live = Number(m[1]);
+  } catch {
+    // ниже попробуем хотя бы пик
+  }
+
+  try {
+    const data = await fetchJson(STEAM_CHARTS_URL, 15000);
+    const row = (data?.response?.ranks ?? []).find((r) => r.appid === STEAM_APP_ID);
+    if (row && Number.isFinite(row.peak_in_game)) peak = row.peak_in_game;
+  } catch {
+    // пик не критичен
+  }
+
+  if (live == null && peak == null) {
+    return { status: 502, body: { error: "Steam не ответил — попробуйте через минуту" } };
+  }
+
+  const body = {
+    live: Number.isFinite(live) && live > 0 ? live : null,
+    peak: Number.isFinite(peak) && peak > 0 ? peak : null,
+    updated: new Date().toISOString(),
+  };
+  onlineCache = { at: Date.now(), body };
+  return { status: 200, body };
+}
+
 // ---------- HTTP-обёртка Yandex Cloud Functions ----------
 
 const CORS = {
@@ -395,5 +464,9 @@ exports.handler = async function (event) {
     const res = await friendly(() => handleSearch(sp));
     return respond(res.status, res.body);
   }
-  return respond(404, { error: "неизвестный путь — используй /api/player или /api/search" });
+  if (path.endsWith("/online")) {
+    const res = await friendly(() => handleOnline());
+    return respond(res.status, res.body);
+  }
+  return respond(404, { error: "неизвестный путь — используй /api/player, /api/search или /api/online" });
 };

@@ -52,6 +52,13 @@ npm run dev            # → http://localhost:3000
 - `.github/workflows/deploy.yml` — cron каждые 2 ч: синк → экспорт → сборка → Pages; кэш базы коммитится обратно ([skip ci])
 - `src/lib/site.ts`: STATIC_MODE/REMOTE_API — маппинг /api/* → .json, «Аккаунт» и поиск игроков → функция Яндекса (NEXT_PUBLIC_API_BASE)
 - `yandex-function/` (+ `yandex-function.zip`) — Node-функция Яндекса: точный порт /api/player и /api/search, CORS, кэш 10 мин; entrypoint `index.handler`, публичная
+- **Живой онлайн** (исправлено 09.12.2026): `state.json` статический и застывал до следующего деплоя (а GitHub cron режет до ~3 запусков/сутки), поэтому счётчик врал. Теперь:
+  - `src/lib/live-online.ts` — клиент раз в минуту тянет свежий снапшот и берёт самый новый из трёх источников: ветка `live` (`raw.githubusercontent.com/1YAZVA/deadlockru.ru/live/data/live.json`, CORS `*`, кэш CDN 5 мин) → `main` → функция Яндекса `?path=/api/online`; при отказе всех остаётся статический `state.json`;
+  - `data/live.json` в ветке `live` обновляет локальный сторож `C:\Users\asita\deadlockru-bot\watch.mjs` каждые 5 минут (Task Scheduler `DeadlockruPatchWatch`), force-пушем одного коммита — история не пухнет; источник: `nConcurrentInGame` со страницы Steam Charts + `peak_in_game` из `ISteamChartsService`;
+  - шапка и карточка «Онлайн Steam» показывают время снапшота (`timeAgo`), чтобы старое число не выглядело как «сейчас»;
+  - `scripts/export-data.mjs` при сборке подхватывает `data/live.json`, если он свежее базы;
+  - в функции Яндекса добавлен `GET ?path=/api/online` (`{live, peak, updated}`, кэш 60 с) — сработает после загрузки новой версии `yandex-function.zip` в консоли Яндекс.Облака;
+  - `src/lib/site.ts`: `apiGet` теперь ходит в функцию как `?path=/api/player|/api/search` (старый вид `<base>/api/player` давал 400 `invalid functionID`).
 - Клиентские отличия в статике: лидерборд и новости фильтруются на клиенте (полный файл региона/ленты), квиз берёт весь банк и выбирает 12 случайных, «Центр автоматизации» показывает информационную карточку вместо синка
 - Полная инструкция владельца: `GITHUB-SETUP.md`
 
@@ -67,6 +74,7 @@ npm run dev            # → http://localhost:3000
 Почта по всем вопросам: deadlockru.ru@gmail.com (футер: иконка-конверт, ссылка «Обратная связь», золотой адрес в дисклеймере).
 
 ## Лог работы (все коммиты, новые сверху)
+- fix(online): честный счётчик онлайна — клиент раз в минуту берёт свежий снапшот из ветки `live` (её пишет локальный сторож каждые 5 мин), резерв — `main` и `/api/online` функции Яндекса; в шапке видно время данных; `export-data.mjs` подхватывает `data/live.json`; исправлен вызов функции (`?path=/api/player`)
 - feat: статическая версия для GitHub Pages — export-data.mjs (JSON + зеркалирование 669 картинок), run-sync.ts, Actions-воркфлоу, Яндекс-функция для «Аккаунта», STATIC_MODE-маппинг, клиентские пагинации лидерборда/новостей, банк квиза целиком; проверено Playwright (verify-static.js, 10/10 PASS)
 - 736399f legal: приведение к требованиям законодательства РФ — возрастная маркировка 18+ в шапке и футере (ФЗ-436 ст. 12) с пояснением «игра содержит сцены насилия», модальная политика конфиденциальности (152-ФЗ, 7 разделов), атрибуция Liquipedia (CC BY-SA) и collegedeadlock.com в дисклеймере, public/fonts/FONTS-LICENSE.txt (SIL OFL 1.1), проверка scripts/verify-legal.js
 - af92f8b, 007f2bf, 6185e1d — сервисные авто-снапшоты БД/архива

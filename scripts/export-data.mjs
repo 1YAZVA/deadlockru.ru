@@ -358,6 +358,25 @@ async function genMetaHistory(hours) {
   };
 }
 
+/**
+ * data/live.json обновляют GitHub Actions и локальный сторож (ветка live).
+ * Если снапшот свежее последней точки в базе — берём его, чтобы статический
+ * state.json тоже не показывал вчерашний онлайн, даже когда sync не успел.
+ */
+async function readLiveSnapshot() {
+  try {
+    const raw = await readFile(path.join(ROOT, "data", "live.json"), "utf8");
+    const j = JSON.parse(raw);
+    const count = Number(j.live);
+    const peak = Number(j.peak);
+    const at = new Date(j.updated);
+    if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(at.getTime())) return null;
+    return { count, at, peak: Number.isFinite(peak) && peak > 0 ? peak : null };
+  } catch {
+    return null;
+  }
+}
+
 async function onlineSnapshot(take) {
   const [online, history, states] = await Promise.all([
     db.onlinePoint.findFirst({ orderBy: { at: "desc" } }),
@@ -371,6 +390,15 @@ async function onlineSnapshot(take) {
   let onlineOut = online ? { count: online.count, at: online.at, peak: peak24 } : null;
   if (!onlineOut && Number.isFinite(liveRaw) && liveRaw > 0) {
     onlineOut = { count: liveRaw, at: stateByKey.get("online_live")?.updatedAt ?? new Date(), peak: peak24 };
+  }
+  // снапшот из data/live.json может быть свежее БД (локальный сторож пишет каждые 5 мин)
+  const liveFile = await readLiveSnapshot();
+  if (liveFile && (!onlineOut || liveFile.at > new Date(onlineOut.at))) {
+    onlineOut = { count: liveFile.count, at: liveFile.at, peak: liveFile.peak ?? onlineOut?.peak ?? peak24 };
+    const last = history[history.length - 1];
+    if (!last || liveFile.at > new Date(last.at)) {
+      history.push({ count: liveFile.count, at: liveFile.at });
+    }
   }
   return { onlineOut, history: history.map((p) => ({ count: p.count, at: p.at })) };
 }
