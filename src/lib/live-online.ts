@@ -124,6 +124,11 @@ export async function fetchLiveOnline(): Promise<LiveOnline | null> {
   // Свежий снапшот — лишние запросы не нужны.
   if (snapshot && Date.now() - ms(snapshot) < FRESH_MS) return snapshot;
 
-  const [exact, live] = await Promise.all([viaContentsApi(), viaFunction()]);
+  // Точная копия из ветки live (обходит CDN-задержку raw-домена).
+  const exact = await viaContentsApi();
+  if (exact && Date.now() - ms(exact) < FRESH_MS) return exact;
+
+  // Совсем нет свежих данных — спрашиваем у Яндекса (его пока может не быть).
+  const live = await viaFunction();
   return newest([live, exact, snapshot]);
 }
