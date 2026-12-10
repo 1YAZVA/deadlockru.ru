@@ -27,6 +27,8 @@ const LIVE_API =
 /** Ниже этого возраста снапшот считаем свежим и лишние запросы не делаем.
  *  Сторож пишет раз в 5 минут, поэтому 8 минут — это «ровно один пропуск». */
 const FRESH_MS = 8 * 60_000;
+/** После этого возраста даже резервную функцию пора спрашивать. */
+const STALE_MS = 20 * 60_000;
 const REQUEST_MS = 8_000;
 
 function timeoutSignal(ms: number): AbortSignal {
@@ -129,7 +131,13 @@ export async function fetchLiveOnline(): Promise<LiveOnline | null> {
   const exact = await viaContentsApi();
   if (exact && Date.now() - ms(exact) < FRESH_MS) return exact;
 
-  // Совсем нет свежих данных — спрашиваем у Яндекса (его пока может не быть).
+  // GitHub отдаёт данные, пусть и не первой свежести: показываем их со
+  // временем в шапке. Функцию Яндекса беспокоим только если данные совсем
+  // протухли (сторож неделю не запускался) или GitHub недоступен — иначе
+  // старая версия функции без /api/online сыпала 404 в консоль.
+  const best = newest([exact, snapshot]);
+  if (best && Date.now() - ms(best) < STALE_MS) return best;
+
   const live = await viaFunction();
-  return newest([live, exact, snapshot]);
+  return newest([live, best]);
 }
