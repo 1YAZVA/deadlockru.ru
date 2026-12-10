@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { timeAgo } from "@/lib/site";
 
 export type TabKey =
   | "home" | "news" | "heroes" | "meta" | "items" | "mods" | "leaderboard"
@@ -50,13 +49,9 @@ export function SiteHeader({
     setMobileOpen(false);
   };
 
-  // «Обновлено в 09:05» — чтобы счётчик не выглядел вечным «сейчас»,
-  // если посетитель попал на сайт между обновлениями снапшота.
-  const onlineTime = online
-    ? new Date(online.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
-    : "";
+  // В шапке только число — без времени обновления, как просил владелец.
   const onlineTitle = online
-    ? `Онлайн Steam: ${online.count.toLocaleString("ru-RU")} · обновлено ${timeAgo(online.at)}`
+    ? `Онлайн Steam: ${online.count.toLocaleString("ru-RU")}`
     : "Мониторинг онлайна Deadlock в Steam";
 
   // Настоящие <a href="/#tab"> вместо кнопок: работают средняя кнопка мыши,
@@ -118,9 +113,6 @@ export function SiteHeader({
           >
             <span className="dot-dl" />
             <span>Онлайн:</span> <b className="font-semibold text-[var(--ink)]">{online ? online.count.toLocaleString("ru-RU") : "…"}</b>
-            {onlineTime ? (
-              <span className="hidden text-[11px] text-[var(--muted2)] xl:inline">· {onlineTime}</span>
-            ) : null}
           </span>
 
           {/* раскрывающееся меню остальных разделов */}
@@ -186,7 +178,6 @@ export function SiteHeader({
           <div className="col-span-2 mt-1 flex items-center justify-center gap-2 rounded-full border border-[var(--line)] px-3 py-1.5 text-xs text-[var(--muted2)]">
             <span className="dot-dl" />
             Онлайн Steam: <b className="text-[var(--ink)]">{online ? online.count.toLocaleString("ru-RU") : "…"}</b>
-            {onlineTime ? <span className="text-[10px] text-[var(--muted2)]">· {onlineTime}</span> : null}
           </div>
         </div>
       </div>
