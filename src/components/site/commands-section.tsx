@@ -11,6 +11,10 @@ import { CAT_LABELS, CAT_ORDER, COMMANDS, HOWTO_STEPS, type CommandCat } from "@
 
 const SOURCE_GUIDES = [
   {
+    label: "Deadlock Wiki: Console commands",
+    url: "https://deadlock.wiki/Console_commands",
+  },
+  {
     label: "Гайд: Команды легендарных предметов",
     url: "https://steamcommunity.com/sharedfiles/filedetails/?id=3697702292",
   },
@@ -134,7 +138,7 @@ export function CommandsSection() {
       <SectionHeader
         kicker="Консоль Source 2"
         title="Команды"
-        lead="Все интересные и чит-команды Deadlock в одном каталоге: читы песочницы, спавн героев и NPC, боты, смена региона, скрытие интерфейса и 17 легендарных предметов с иконками. Каждая команда копируется в один клик — вставь её в консоль на F7."
+        lead="Все интересные и чит-команды Deadlock в одном каталоге: читы песочницы, спавн героев и NPC, боты и тренировочные сценарии, сеть и регион, камера, графика и 17 легендарных предметов с иконками. Каждая команда копируется в один клик — вставь её в консоль на F7."
         right={
           <div className="flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1.5">
             <Terminal className="h-4 w-4 text-[var(--accent)]" aria-hidden />
@@ -260,7 +264,7 @@ export function CommandsSection() {
       {/* источники */}
       <div className="mt-10 flex flex-col gap-2 rounded-xl border border-dashed border-[var(--line)] p-4 sm:flex-row sm:items-center sm:justify-between">
         <span className="text-[11px] text-[var(--muted2)]">
-          Проверено по гайдам Steam-сообщества. Названия и иконки легендарных предметов — из официальной русификации игры.
+          Проверено по Deadlock Wiki и гайдам Steam-сообщества. Названия и иконки легендарных предметов — из официальной русификации игры.
         </span>
         <div className="flex flex-wrap gap-2">
           {SOURCE_GUIDES.map((g) => (
