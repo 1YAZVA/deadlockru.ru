@@ -154,7 +154,7 @@ export function SiteFooter({ lastSyncAt }: { lastSyncAt: string | null }) {
           <p>
             Все материалы носят информационный характер и являются мнением авторов. Deadlock и все связанные
             материалы — торговые марки Valve Corporation. Данные: deadlock-api.com, Steam Web API, Steam RSS,
-            Liquipedia (CC BY-SA), collegedeadlock.com, GameBanana, коллективные данные сообщества. По всем вопросам и
+            Liquipedia (CC BY-SA), collegedeadlock.com, GameBanana, Deadlock Wiki, коллективные данные сообщества. По всем вопросам и
             предложениям — через обратную связь в футере.
           </p>
         </div>
