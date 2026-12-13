@@ -62,13 +62,3 @@ python -m http.server 8000   # и откройте http://localhost:8000
 
 ## Структура данных (для правки руками, если хочется)
 
-```json
-// data/heroes.json
-{ "updatedAt": "…", "note": "…", "heroes": [ {
-  "id": "haze", "name": "Haze", "role": "Керри", "avatar": "https://…", "color": "#a64df0",
-  "desc": "Описание на карточке.",
-  "stats": { "weaponDamage": 6, "fireRate": 1.4, "health": 550, "moveSpeed": 6.9 }
-} ] }
-```
-
-Не любите править JSON руками? Всё то же самое делается мышкой в админке сайта — код трогать не нужно.
