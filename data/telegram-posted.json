@@ -1,6 +1,6 @@
 {
   "comment": "id постов из /api/patches.json, уже отправленных в Telegram-канал",
-  "updatedAt": "2026-12-20T05:39:03.399Z",
+  "updatedAt": "2026-12-23T02:55:29.145Z",
   "posted": [
     "https://store.steampowered.com/news/app/1422450/view/680768104678032838",
     "https://store.steampowered.com/news/app/1422450/view/680766201707627248",
@@ -37,6 +37,7 @@
     "https://store.steampowered.com/news/app/1422450/view/680768104678033485",
     "https://store.steampowered.com/news/app/1422450/view/680768104678034212",
     "https://store.steampowered.com/news/app/1422450/view/708916870625886389",
-    "https://store.steampowered.com/news/app/1422450/view/448834719639929802"
+    "https://store.steampowered.com/news/app/1422450/view/448834719639929802",
+    "https://store.steampowered.com/news/app/1422450/view/675140507765047883"
   ]
 }
