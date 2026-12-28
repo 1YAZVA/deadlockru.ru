@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { portalHref } from "@/lib/portal-seo";
 import { ChevronDown, Menu, X } from "lucide-react";
 
 export type TabKey =
@@ -58,7 +59,7 @@ export function SiteHeader({
   // «открыть в новой вкладке» и обход ссылок поисковиками. Обычный левый клик
   // перехватываем и переключаем вкладку без перезагрузки.
   const tabLink = (t: TabKey) => ({
-    href: `/#${t}`,
+    href: portalHref(t),
     onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();

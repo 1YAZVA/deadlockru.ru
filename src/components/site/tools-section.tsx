@@ -13,7 +13,7 @@ import { ToolLive } from "./tool-live";
 import { ToolQuiz } from "./tool-quiz";
 import { ToolSync } from "./tool-sync";
 
-type ToolKey = "compare" | "builder" | "patch" | "live" | "quiz" | "sync";
+export type ToolKey = "compare" | "builder" | "patch" | "live" | "quiz" | "sync";
 
 const TOOLS: { key: ToolKey; label: string; icon: React.ComponentType<{ className?: string }>; desc: string }[] = [
   { key: "compare", label: "Сравнение героев", icon: Scale, desc: "Радар характеристик и мета-статы 2–3 героев бок о бок" },
@@ -25,14 +25,15 @@ const TOOLS: { key: ToolKey; label: string; icon: React.ComponentType<{ classNam
 ];
 
 export function ToolsSection({
-  heroes, items, meta, onOpenHero,
+  heroes, items, meta, onOpenHero, initialTool = "compare",
 }: {
   heroes: HeroRow[];
   items: ItemRow[];
   meta: MetaResponse | null;
   onOpenHero: (id: number) => void;
+  initialTool?: ToolKey;
 }) {
-  const [tool, setTool] = useState<ToolKey>("compare");
+  const [tool, setTool] = useState<ToolKey>(initialTool);
   const Active = TOOLS.find((t) => t.key === tool)!;
 
   return (

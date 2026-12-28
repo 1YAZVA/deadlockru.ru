@@ -11,8 +11,8 @@ const NAV = [
   { href: "/heroes/", label: "Герои" },
   { href: "/items/", label: "Предметы" },
   { href: "/patches/", label: "Патчи" },
-  { href: "/#meta", label: "Мета" },
-  { href: "/#leaderboard", label: "Лидерборд" },
+  { href: "/meta/", label: "Мета" },
+  { href: "/leaderboard/", label: "Лидерборд" },
 ];
 
 export function PageShell({ children }: { children: ReactNode }) {

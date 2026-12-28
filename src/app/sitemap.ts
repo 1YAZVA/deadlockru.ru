@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PORTAL_ROUTES } from "@/lib/portal-seo";
 import { getHeroes, getItems, getPatches } from "@/lib/pages-data";
 import { heroSlug, itemSlug, patchSlug } from "@/lib/slugs";
 
@@ -15,6 +16,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/items/`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE}/patches/`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
   ];
+
+  for (const route of PORTAL_ROUTES) {
+    entries.push({ url: `${BASE}/${route.slug}/`, lastModified: now, changeFrequency: "daily", priority: 0.8 });
+  }
 
   for (const hero of getHeroes()) {
     entries.push({
