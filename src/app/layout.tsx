@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
+import { CookieConsent } from "@/components/site/cookie-consent";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -58,24 +58,8 @@ export default function RootLayout({
         {/* Шрифты подключаются через @font-face в globals.css. Ручные
             <link rel="preload"> Next дублирует в <head> (получалось 6 тегов на 3
             файла), поэтому полагаемся на обычное обнаружение шрифтов из CSS. */}
-        {/* Яндекс.Метрика (интерфейсная часть — сразу после открытия body) */}
-        <noscript>
-          <div>
-            <img src="https://mc.yandex.ru/watch/114300683" style={{ position: "absolute", left: "-9999px" }} alt="" />
-          </div>
-        </noscript>
-        {/* Яндекс.Метрика — id счётчика 114300683 */}
-        <Script id="yandex-metrika" strategy="afterInteractive">
-          {`(function(m,e,t,r,i,k,a){
-        m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-        m[i].l=1*new Date();
-        for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
-        k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
-    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114300683', 'ym');
-
-    ym(114300683, 'init', {ssr:true, webvisor:false, clickmap:false, referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});`}
-        </Script>
         {children}
+        <CookieConsent />
         <Toaster />
       </body>
     </html>

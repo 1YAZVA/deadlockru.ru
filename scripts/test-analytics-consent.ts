@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { applyConsent, readConsent, rememberConsent, CONSENT_KEY, METRIKA_ID } from "../src/lib/analytics-consent";
+
+const data = new Map<string,string>([["dl_roulette_history", "keep"], ["_ym_uid", "erase"]]);
+const tags = new Map<string, {id:string;src:string;remove():void}>();
+const requests: string[] = [];
+let reloads = 0;
+const storage = { get length() { return data.size; }, getItem: (key:string) => data.get(key) ?? null, setItem: (key:string,value:string) => data.set(key,value), key: (i:number) => [...data.keys()][i] ?? null, removeItem: (key:string) => data.delete(key) };
+const win: any = { localStorage: storage, location:{ hostname:"deadlockru.ru", href:"https://deadlockru.ru/", reload:()=>reloads++ } };
+const writes:string[] = [];
+const doc = { referrer:"", get cookie(){return "_ym_uid=test; ordinary=keep";}, set cookie(v:string){writes.push(v);},getElementById:(id:string)=>tags.get(id),createElement:()=>({id:"",src:"",remove(){tags.delete(this.id)}}),head:{appendChild:(tag:{id:string;src:string;remove():void})=>{tags.set(tag.id,tag);requests.push(tag.src)}} };
+Object.assign(globalThis,{window:win,document:doc});
+assert.equal(readConsent(),null);
+applyConsent(null);
+assert.equal(requests.length,0);
+assert.equal(win.disableYaCounter114300683,true);
+rememberConsent("declined");applyConsent(readConsent());
+assert.equal(readConsent(),"declined");assert.equal(requests.length,0);assert.equal(data.has("_ym_uid"),false);assert.equal(data.get("dl_roulette_history"),"keep");assert.ok(writes.every(s=>s.startsWith("_ym_uid=")));
+rememberConsent("accepted");applyConsent(readConsent());applyConsent(readConsent());
+assert.equal(readConsent(),"accepted");assert.equal(requests.length,1);assert.equal(win.disableYaCounter114300683,false);assert.equal(win.ym.a.length,1);assert.deepEqual(win.ym.a[0].slice(0,2),[METRIKA_ID,"init"]);assert.equal(win.ym.a[0][2].webvisor,false);
+rememberConsent("declined");applyConsent(readConsent());assert.equal(data.get(CONSENT_KEY),"declined");assert.deepEqual(win.ym.a[1],[METRIKA_ID,"destruct"]);assert.equal(tags.size,0);assert.equal(reloads,1);assert.equal(win.disableYaCounter114300683,true);assert.equal(requests.length,1);
+console.log("PASS: no request before consent or on refusal, single init on consent, persistent choice, revoke/destruct, preserve regular settings");
