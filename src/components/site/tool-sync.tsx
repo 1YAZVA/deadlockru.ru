@@ -16,7 +16,7 @@ const SOURCES = [
 
 export function ToolSync() {
   const [status, setStatus] = useState<SyncStatus | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!STATIC_MODE);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 

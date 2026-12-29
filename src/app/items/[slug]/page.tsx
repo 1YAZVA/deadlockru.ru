@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs, PageShell, Pill } from "@/components/pages/page-shell";
 import { getItems, sanitizeHtml, type Item } from "@/lib/pages-data";
+import { isBrokerItem, displayItemName, displayItemRussianName } from "@/lib/broker-items";
 import { itemSlug } from "@/lib/slugs";
 
 export const dynamicParams = false;
@@ -37,9 +38,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
   const slot = SLOT_META[item.slotType]?.label ?? "Предмет";
   const tier = ROMAN[item.tier - 1] ?? String(item.tier);
-  const title = `${item.name}${item.nameRu ? ` (${item.nameRu})` : ""} — предмет Deadlock, ${item.cost ? `${item.cost} душ` : "бесплатно"}`;
-  const desc = plain(item.description) || `${item.name} в Deadlock: свойства, стоимость и статистика покупки.`;
-  const description = `${slot}, тир ${tier}${item.cost ? `, ${item.cost} душ` : ""}. ${desc}`.slice(0, 300);
+  const title = `${displayItemName(item)}${displayItemRussianName(item) ? ` (${displayItemRussianName(item)})` : ""} — ${isBrokerItem(item) ? "предмет Дельца Deadlock" : `предмет Deadlock, ${item.cost ? `${item.cost} душ` : "бесплатно"}`}`;
+  const desc = plain(item.description) || `${displayItemName(item)} в Deadlock: ${isBrokerItem(item) ? "подарок Дельца во время события" : "свойства, стоимость и статистика покупки"}.`;
+  const description = `${slot}, тир ${tier}${isBrokerItem(item) ? ", подарок Дельца" : item.cost ? `, ${item.cost} душ` : ""}. ${desc}`.slice(0, 300);
 
   return {
     title,
@@ -69,14 +70,14 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
   const components = (item.components ?? []).map((c) => byClass.get(c)).filter(Boolean) as Item[];
 
   const similar = all
-    .filter((i) => i.id !== item.id && i.slotType === item.slotType && i.tier === item.tier)
+    .filter((i) => i.id !== item.id && i.slotType === item.slotType && i.tier === item.tier && isBrokerItem(i) === isBrokerItem(item))
     .sort((a, b) => (b.stat?.winRate ?? 0) - (a.stat?.winRate ?? 0))
     .slice(0, 6);
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Thing",
-    name: item.name,
+    name: displayItemName(item),
     description: plain(item.description) || item.descriptionEn || item.name,
     image: item.image ? `https://deadlockru.ru${item.image}` : undefined,
     url: `https://deadlockru.ru/items/${slug}/`,
@@ -92,7 +93,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
           items={[
             { href: "/", label: "Главная" },
             { href: "/items/", label: "Предметы" },
-            { label: item.name },
+            { label: displayItemName(item) },
           ]}
         />
 
@@ -102,29 +103,31 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.shopImage || item.image}
-                alt={`${item.name} — предмет Deadlock`}
+                alt={`${displayItemName(item)} — предмет Deadlock`}
                 width={188}
                 height={188}
                 className="mx-auto h-auto w-full max-w-[188px] object-contain"
               />
               <div className="mt-3 text-center font-display text-lg font-bold text-[var(--accent)]">
-                {item.cost ? `${item.cost.toLocaleString("ru-RU")} душ` : "Бесплатно"}
+                {isBrokerItem(item) ? "Подарок Дельца" : item.cost ? `${item.cost.toLocaleString("ru-RU")} душ` : "Бесплатно"}
               </div>
             </div>
           </div>
 
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-              {item.name}
-              {item.nameRu ? <span className="text-[var(--muted2)]"> — {item.nameRu}</span> : null}
+              {displayItemName(item)}
+              {displayItemRussianName(item) ? <span className="text-[var(--muted2)]"> — {displayItemRussianName(item)}</span> : null}
             </h1>
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Pill color={slot.color}>{slot.label}</Pill>
               <Pill>Тир {tierRom}</Pill>
+              {isBrokerItem(item) && <Pill>Предмет Дельца</Pill>}
               {item.stat ? <Pill>{item.stat.winRate.toFixed(1)}% винрейт</Pill> : null}
             </div>
 
+            {isBrokerItem(item) && <p className="mt-4 text-sm text-[var(--muted2)]">Бесплатный подарок во время события, занимает отдельный слот. {!item.description && "Описание пока не доступно из игровых данных."}</p>}
             {item.description ? (
               <div
                 className="ability-desc mt-5 text-sm leading-relaxed text-[var(--ink)] [&_span]:text-[var(--accent)]"
@@ -203,9 +206,9 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={s.image} alt={s.name} width={32} height={32} loading="lazy" className="h-8 w-8 rounded" />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold group-hover:text-[var(--accent)]">{s.name}</span>
+                    <span className="block truncate text-sm font-semibold group-hover:text-[var(--accent)]">{displayItemName(s)}</span>
                     <span className="block text-[11px] text-[var(--muted2)]">
-                      {s.cost ? `${s.cost.toLocaleString("ru-RU")} душ` : "бесплатно"}
+                      {isBrokerItem(s) ? "подарок" : s.cost ? `${s.cost.toLocaleString("ru-RU")} душ` : "бесплатно"}
                       {s.stat ? ` · ${s.stat.winRate.toFixed(1)}%` : ""}
                     </span>
                   </span>

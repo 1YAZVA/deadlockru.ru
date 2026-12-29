@@ -1,3 +1,5 @@
+import { isBrokerItem } from "./broker-items";
+
 /**
  * Рулетка билдов Deadlock: сидированный рандом, правила сборки, порядок прокачки
  * и генерация кода билда для импорта прямо в игру.
@@ -547,6 +549,7 @@ export function decodeBuildCode(code: string): { heroId: number; name: string; i
 export function itemsToPool(rows: { id: string; className: string; nameRu?: string; name: string; tier: number; cost: number; slotType: string; isActive: boolean; components?: string[]; shopImage?: string; image?: string }[]): BItem[] {
   const pool: BItem[] = [];
   for (const it of rows) {
+    if (isBrokerItem(it)) continue;
     if (it.tier < 1 || it.tier > 4) continue;
     if (!"weapon spirit vitality".split(" ").includes(it.slotType)) continue;
     pool.push({

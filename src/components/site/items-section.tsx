@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Crosshair, Sparkles, HeartPulse, X, Search } from "lucide-react";
 import type { ItemRow } from "@/lib/site";
 import { SLOT_RU, fmtInt, fmtPct, wrColor, sanitizeHtml } from "@/lib/site";
+import { isBrokerItem, displayItemName, displayItemRussianName } from "@/lib/broker-items";
 import { itemSlug } from "@/lib/slugs";
 import { ItemIcon, SectionHeader } from "./shared";
 
@@ -16,6 +17,7 @@ const SLOT_ICON: Record<SlotKey, React.ComponentType<{ className?: string }>> = 
 };
 
 export function ItemsSection({ items }: { items: ItemRow[] }) {
+  const [broker, setBroker] = useState(false);
   const [slot, setSlot] = useState<SlotKey>("weapon");
   const [q, setQ] = useState("");
   const [tierF, setTierF] = useState(0); // 0 = все
@@ -24,19 +26,20 @@ export function ItemsSection({ items }: { items: ItemRow[] }) {
   const bySlot = useMemo(() => {
     const m: Record<string, ItemRow[]> = { weapon: [], spirit: [], vitality: [] };
     for (const i of items) {
+      if (isBrokerItem(i) !== broker) continue;
       const s = (i.slotType as SlotKey) || "";
       if (m[s]) m[s].push(i);
     }
     for (const k of Object.keys(m)) m[k].sort((a, b) => (a.tier - b.tier) || (a.cost - b.cost) || a.name.localeCompare(b.name));
     return m;
-  }, [items]);
+  }, [items, broker]);
 
   const list = useMemo(() => {
     let l = bySlot[slot] ?? [];
     if (q.trim()) {
       const s = q.trim().toLowerCase();
       // ищем и по английскому, и по официальному русскому названию
-      l = l.filter((i) => i.name.toLowerCase().includes(s) || (i.nameRu ?? "").toLowerCase().includes(s));
+      l = l.filter((i) => displayItemName(i).toLowerCase().includes(s) || (displayItemRussianName(i) ?? "").toLowerCase().includes(s));
     }
     if (tierF > 0) l = l.filter((i) => i.tier === tierF);
     return l;
@@ -63,6 +66,14 @@ export function ItemsSection({ items }: { items: ItemRow[] }) {
         }
       />
 
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Тип предметов">
+        {[{value:false,label:"Обычный магазин"},{value:true,label:"Предметы Дельца"}].map(m => (
+          <button key={m.label} type="button" aria-pressed={broker === m.value} onClick={() => {setBroker(m.value);setTierF(0);setQ("");}} className={`rounded-full border px-4 py-2 text-sm font-semibold ${broker === m.value ? "border-[var(--accent)] bg-[var(--accent)] text-[#0D1110]" : "border-[var(--line)] bg-[var(--panel)]"}`}>
+            {m.label} · {items.filter(i => isBrokerItem(i) === m.value).length}
+          </button>
+        ))}
+      </div>
+      {broker && <p className="mb-4 text-sm text-[var(--muted2)]">Праздничные подарки Дельца — бесплатны, занимают отдельные слоты и доступны во время события. Обычная рулетка их не использует.</p>}
       <div className="grid gap-4 lg:grid-cols-[1fr_200px]">
         {/* панель контента */}
         <div className="order-2 lg:order-1">
@@ -110,7 +121,7 @@ export function ItemsSection({ items }: { items: ItemRow[] }) {
                     <span className="font-display text-xs font-bold uppercase tracking-widest" style={{ color: slotMeta.color }}>
                       Тир {["I", "II", "III", "IV", "V"][t - 1] ?? t}
                     </span>
-                    <span className="text-[11px] text-[var(--muted2)]">{tierItems.length} предметов · от {fmtInt(Math.min(...tierItems.map((i) => i.cost || Infinity)))} душ</span>
+                    <span className="text-[11px] text-[var(--muted2)]">{tierItems.length} предметов · {broker ? "бесплатно" : `от ${fmtInt(Math.min(...tierItems.map((i) => i.cost || Infinity)))} душ`}</span>
                     <div className="deco-line flex-1" />
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5">
@@ -118,9 +129,9 @@ export function ItemsSection({ items }: { items: ItemRow[] }) {
                       <button key={i.id} type="button" onClick={() => setSelected(i)} className="item-tile flex items-center gap-2.5 p-2 text-left">
                         <ItemIcon item={i} size={40} rounded={8} />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-semibold">{i.name}</div>
+                          <div className="truncate text-xs font-semibold">{displayItemName(i)}</div>
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[10px] text-[var(--accent)]">{i.cost ? `${fmtInt(i.cost)} душ` : "—"}</span>
+                            <span className="text-[10px] text-[var(--accent)]">{broker ? "Подарок" : i.cost ? `${fmtInt(i.cost)} душ` : "—"}</span>
                             {i.stat ? <span className="text-[10px]" style={{ color: wrColor(i.stat.winRate) }}>{i.stat.winRate.toFixed(1)}%</span> : null}
                           </div>
                         </div>
@@ -166,7 +177,7 @@ export function ItemsSection({ items }: { items: ItemRow[] }) {
             <span className="inline-flex" style={{ color: slotMeta.color }}>
               <Icon className="mb-1 h-4 w-4" aria-hidden />
             </span>
-            Тиры внутри категории отсортированы по стоимости. Вишите винрейт — значит предмет стабильно покупают.
+            {broker ? "Подарки распределены по исходным игровым категориям и тирам." : "Тиры внутри категории отсортированы по стоимости. Винрейт указан при наличии статистики."}
           </div>
         </nav>
       </div>
@@ -179,7 +190,7 @@ export function ItemsSection({ items }: { items: ItemRow[] }) {
 function ItemDialog({ item, onClose }: { item: ItemRow; onClose: () => void }) {
   const slotMeta = SLOT_RU[item.slotType] ?? SLOT_RU[""];
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={item.name} onClick={onClose}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={displayItemName(item)} onClick={onClose}>
       <div
         className="fade-in w-full max-w-md overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--bg)]"
         onClick={(e) => e.stopPropagation()}
@@ -187,7 +198,7 @@ function ItemDialog({ item, onClose }: { item: ItemRow; onClose: () => void }) {
         <div className="flex items-center gap-4 border-b border-[var(--line)] p-5" style={{ background: `linear-gradient(120deg, ${slotMeta.color}22, transparent 60%)` }}>
           <ItemIcon item={item} size={64} rounded={12} />
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-lg font-bold">{item.name}</h3>
+            <h3 className="font-display text-lg font-bold">{displayItemName(item)}</h3>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--muted2)]">
               <span style={{ color: slotMeta.color }} className="font-semibold">{slotMeta.label}</span>
               {item.tier ? <span>· Тир {item.tier}</span> : null}
@@ -199,12 +210,13 @@ function ItemDialog({ item, onClose }: { item: ItemRow; onClose: () => void }) {
           </button>
         </div>
         <div className="max-h-[60vh] overflow-y-auto p-5">
-          {item.cost ? (
+          {isBrokerItem(item) ? <p className="mb-3 text-xs text-[var(--accent)]">Предмет Дельца · бесплатно во время события</p> : item.cost ? (
             <div className="mb-3 flex items-baseline justify-between rounded-lg border border-[var(--line)] bg-[var(--panel2)] px-3 py-2">
               <span className="text-xs text-[var(--muted2)]">Стоимость</span>
               <span className="font-display text-sm font-bold text-[var(--accent)]">{fmtInt(item.cost)} душ</span>
             </div>
           ) : null}
+          {isBrokerItem(item) && !item.description ? <p className="mb-4 text-sm text-[var(--muted2)]">Описание пока не доступно из игровых данных.</p> : null}
           {item.description ? (
             <div className="patch-content mb-4 text-sm leading-relaxed text-[var(--muted2)]" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description) }} />
           ) : null}

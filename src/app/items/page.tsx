@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs, PageShell } from "@/components/pages/page-shell";
 import { getItems } from "@/lib/pages-data";
+import { isBrokerItem, displayItemName, displayItemRussianName } from "@/lib/broker-items";
 import { itemSlug } from "@/lib/slugs";
 
 export const metadata: Metadata = {
@@ -34,7 +35,7 @@ export default function ItemsIndexPage() {
         <Breadcrumbs items={[{ href: "/", label: "Главная" }, { label: "Предметы" }]} />
 
         <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-          Предметы Deadlock — все {items.length} покупок магазина
+          Предметы Deadlock — каталог из {items.length} предметов
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[var(--muted2)]">
           Магазин Deadlock по категориям и тирам: стоимость в душах, свойства и винрейт покупки по реальным
@@ -46,17 +47,20 @@ export default function ItemsIndexPage() {
           <p className="mt-8 text-sm text-[var(--muted2)]">Данные предметов ещё не сгенерированы.</p>
         ) : (
           <div className="mt-8 space-y-10">
+            {[false, true].map(broker => <div key={String(broker)} className="space-y-8">
+            <h2 className="font-display text-xl font-bold" id={broker ? "broker" : "shop"}>{broker ? "Предметы Дельца" : "Обычный магазин"}</h2>
+            {broker && <p className="text-sm text-[var(--muted2)]">Подарки временного торговца: бесплатны во время события, занимают отдельные слоты.</p>}
             {SLOTS.map((slot) => {
               const list = items
-                .filter((i) => i.slotType === slot.key)
+                .filter((i) => i.slotType === slot.key && isBrokerItem(i) === broker)
                 .sort((a, b) => a.tier - b.tier || a.cost - b.cost || a.name.localeCompare(b.name));
               if (!list.length) return null;
               return (
                 <section key={slot.key}>
                   <div className="mb-3 flex flex-wrap items-baseline gap-3">
-                    <h2 className="font-display text-lg font-bold" style={{ color: slot.color }}>
+                    <h3 className="font-display text-lg font-bold" style={{ color: slot.color }}>
                       {slot.label}
-                    </h2>
+                    </h3>
                     <span className="text-xs text-[var(--muted2)]">
                       {list.length} предметов · {slot.note}
                     </span>
@@ -72,7 +76,7 @@ export default function ItemsIndexPage() {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={i.image || i.shopImage}
-                          alt={i.name}
+                          alt={displayItemName(i)}
                           width={40}
                           height={40}
                           loading="lazy"
@@ -80,12 +84,12 @@ export default function ItemsIndexPage() {
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold group-hover:text-[var(--accent)]">
-                            {i.name}
-                            {i.nameRu ? <span className="ml-1.5 text-[11px] font-normal text-[var(--muted2)]">{i.nameRu}</span> : null}
+                            {displayItemName(i)}
+                            {displayItemRussianName(i) ? <span className="ml-1.5 text-[11px] font-normal text-[var(--muted2)]">{displayItemRussianName(i)}</span> : null}
                           </span>
                           <span className="mt-0.5 flex items-center justify-between gap-2 text-[11px]">
                             <span className="text-[var(--accent)]">
-                              T{ROMAN[i.tier - 1] ?? i.tier} · {i.cost ? `${i.cost.toLocaleString("ru-RU")} душ` : "бесплатно"}
+                              T{ROMAN[i.tier - 1] ?? i.tier} · {broker ? "подарок" : i.cost ? `${i.cost.toLocaleString("ru-RU")} душ` : "бесплатно"}
                             </span>
                             {i.stat ? <span className="text-[var(--muted2)]">{i.stat.winRate.toFixed(1)}% WR</span> : null}
                           </span>
@@ -96,6 +100,7 @@ export default function ItemsIndexPage() {
                 </section>
               );
             })}
+            </div>)}
           </div>
         )}
 
