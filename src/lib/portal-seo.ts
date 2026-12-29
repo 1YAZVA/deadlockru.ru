@@ -28,8 +28,8 @@ export const PORTAL_ROUTES = [
   {
     "slug": "build-calculator",
     "tab": "tools",
-    "title": "Калькулятор билдов Deadlock — предметы и стоимость сборки",
-    "description": "Выберите героя и предметы, проверьте стоимость сборки, распределение по категориям и кривую душ.",
+    "title": "Калькулятор урона и билдов Deadlock — сравнение сборок",
+    "description": "Сравните два набора предметов, стоимость, расчёт урона и параметры защиты. Условия и допущения расчёта показаны явно.",
     "tool": "builder"
   },
   {
@@ -50,6 +50,20 @@ export const PORTAL_ROUTES = [
     "title": "Консольные команды Deadlock на русском",
     "description": "Команды и справочные материалы для настройки и изучения Deadlock."
   }
+,
+{
+  "slug": "counterpicks",
+  "tab": "tools",
+  "title": "Контрпики Deadlock — выбор героя против соперников",
+  "description": "Подбор контрпиков в Deadlock по статистике матчей. Сравните героев против выбранных противников с учётом количества наблюдений.",
+  "tool": "counterpicks"
+},
+{
+  "slug": "player-analysis",
+  "tab": "account",
+  "title": "Статистика игрока Deadlock — матчи и личная аналитика",
+  "description": "Найдите свой публичный профиль Deadlock по Steam ID или имени и оцените результаты матчей, героев и сильные стороны."
+}
 ] as const;
 export type PortalRoute = (typeof PORTAL_ROUTES)[number];
 export function portalHref(tab: TabKey): string {

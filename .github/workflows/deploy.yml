@@ -50,6 +50,9 @@ jobs:
         env:
           DATABASE_URL: "file:${{ github.workspace }}/db/custom.db"
 
+      - name: Refresh damage calculator data
+        run: node scripts/refresh-damage-data.mjs
+
       - name: Восстановление кэша картинок
         uses: actions/cache@v4
         with:
@@ -73,7 +76,7 @@ jobs:
         run: |
           git config user.name "deadlockru-bot"
           git config user.email "deadlockru.ru@gmail.com"
-          git add db/custom.db
+          git add db/custom.db public/damage-data.json
           if git diff --cached --quiet; then
             echo "БД не изменилась — коммит не нужен"
             exit 0

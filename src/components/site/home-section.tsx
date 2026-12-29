@@ -309,7 +309,7 @@ export function HomeSection({
               { tab: "leaderboard" as TabKey, icon: Trophy, cls: "card-gold", color: "var(--accent)", t: "Лидерборд", d: "Топ-игроки пяти регионов, поиск, подиум, топ героев в рейтинге. Обновляется каждые 30 минут." },
               { tab: "esports" as TabKey, icon: Shield, cls: "card-danger", color: "var(--danger)", t: "Киберспорт", d: "Турниры, команды и расписание матчей: от студенческой лиги DCS до первого LAN — Guildlock Invitational." },
               { tab: "guides" as TabKey, icon: BookOpen, cls: "card-vitality", color: "var(--vitality)", t: "Гайды", d: "Авто-гайды по каждому герою: способности с цифрами, сильные и слабые матчапы, билд по стадиям игры." },
-              { tab: "tools" as TabKey, icon: Wrench, cls: "card-gold", color: "var(--accent)", t: "Инструменты", d: "6 инструментов: сравнение героев, калькулятор билдов, анализ влияния патчей, live-центр, тест знаний и центр автоматизации." },
+              { tab: "tools" as TabKey, icon: Wrench, cls: "card-gold", color: "var(--accent)", t: "Инструменты", d: "7 инструментов: сравнение героев, расчёт урона и билдов, контрпики, патчи, живые матчи, тест знаний и автоматизация." },
             ].map(({ tab, icon: Icon, cls, color, t, d }) => (
               <article key={t} className={`card-dl ${cls} cursor-pointer p-5`} onClick={() => onNavigate(tab)}>
                 <div className="flex items-center gap-3">

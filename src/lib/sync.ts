@@ -334,9 +334,14 @@ async function syncStats(): Promise<number> {
 // 3. Контрпики: полная матрица «герой против героя» одним запросом
 async function syncCounters(): Promise<number> {
   type CounterRow = { hero_id: number; enemy_hero_id: number; wins: number; matches_played: number };
-  const rows = await fetchJson<CounterRow[]>(`${API}/v1/analytics/hero-counter-stats?min_matches=100`);
+  const syncedAt = new Date();
+  const days = 30;
+  const minUnix = Math.floor(syncedAt.getTime() / 86400000) * 86400 - days * 86400;
+  const rows = await fetchJson<CounterRow[]>(`${API}/v1/analytics/hero-counter-stats?min_matches=100&same_lane_filter=false&min_unix_timestamp=${minUnix}`);
+  if (!Array.isArray(rows) || !rows.length) throw new Error("hero-counter-stats: пустой ответ");
   const byHero = new Map<number, CounterRow[]>();
   for (const r of rows) {
+    if (!Number.isInteger(r.hero_id) || !Number.isInteger(r.enemy_hero_id) || !Number.isInteger(r.matches_played) || r.matches_played < 100 || !Number.isFinite(r.wins) || r.wins < 0 || r.wins > r.matches_played) continue;
     if (!byHero.has(r.hero_id)) byHero.set(r.hero_id, []);
     byHero.get(r.hero_id)!.push(r);
   }
@@ -351,8 +356,8 @@ async function syncCounters(): Promise<number> {
     const easiest = [...parsed].sort((a, b) => b.winRate - a.winRate).slice(0, 8);
     await db.heroExtra.upsert({
       where: { heroId },
-      create: { heroId, countersJson: JSON.stringify({ hardest, easiest }), updatedAt: new Date() },
-      update: { countersJson: JSON.stringify({ hardest, easiest }), updatedAt: new Date() },
+      create: { heroId, countersJson: JSON.stringify({ hardest, easiest, all: parsed, mode: "all-enemies", syncedAt: syncedAt.toISOString(), days }), updatedAt: new Date() },
+      update: { countersJson: JSON.stringify({ hardest, easiest, all: parsed, mode: "all-enemies", syncedAt: syncedAt.toISOString(), days }), updatedAt: new Date() },
     });
     records++;
   }

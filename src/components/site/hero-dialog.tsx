@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { X, Sword, ShieldHalf, Sparkles, Clock, TrendingUp } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { HeroExtraData, HeroRow, ItemRow } from "@/lib/site";
+import { parseCounterRecord, type CounterMatch } from "@/lib/counterpicks";
 import { apiGet, STAT_RU, fmt1, fmtInt, fmtPct, fmtSouls, fmtDateTime, HERO_TYPE_RU, loreParagraphs, sanitizeHtml, wrColor, wrTier } from "@/lib/site";
 import { HeroIcon, ItemIcon, SafeImg, WinRateBadge, WrBar, MiniStat, Spinner, TypeChip, TierChip } from "./shared";
 
@@ -40,10 +41,13 @@ export function HeroDialog({
 
   useEffect(() => {
     let alive = true;
+    setDetail(null);
+    setLoading(true);
     apiGet<HeroDetail>(`/api/hero/${heroId}`)
       .then((d) => {
         if (alive) setDetail(d);
       })
+      .catch(() => { if (alive) setDetail(null); })
       .finally(() => {
         if (alive) setLoading(false);
       });
@@ -429,11 +433,11 @@ function ItemsTab({ detail, itemById }: { detail: HeroDetail | null; itemById: M
 /* ---------- таб матчапов ---------- */
 function CountersTab({ detail, heroes }: { detail: HeroDetail | null; heroes: HeroRow[] }) {
   const heroById = useMemo(() => new Map(heroes.map((h) => [h.id, h])), [heroes]);
-  const c = detail?.extra?.counters;
+  const c = parseCounterRecord(detail?.extra?.counters);
   if (!c) {
     return <p className="py-8 text-center text-sm text-[var(--muted2)]">Матрица контрпиков синхронизируется раз в 6 часов (один запрос даёт все пары героев).</p>;
   }
-  const block = (title: string, list: HeroExtraData["counters"]["hardest"], color: string, hint: string) => (
+  const block = (title: string, list: CounterMatch[], color: string, hint: string) => (
     <div>
       <div className="mb-2 flex items-baseline justify-between">
         <h4 className="font-display text-xs uppercase tracking-widest" style={{ color }}>{title}</h4>
@@ -462,9 +466,10 @@ function CountersTab({ detail, heroes }: { detail: HeroDetail | null; heroes: He
   );
   return (
     <div className="space-y-6">
-      {block("Сложные соперники", c.hardest, "var(--danger)", "винрейт героя против них")}
+      <p className="text-xs leading-relaxed text-[var(--muted2)]">Винрейт выбранного героя в матче, где противник играл за указанного героя. {c.mode === "same-lane" ? "Старая выборка: назначение на одну линию." : "Все противники, независимо от линии."} {c.completeSnapshot ? "" : "Доступны только крайние значения старого снимка. "} Минимум 100 матчей на пару.</p>
+      {block("Наименьший винрейт", [...c.rows].sort((a,b)=>a.winRate-b.winRate).slice(0,8), "var(--danger)", "винрейт выбранного героя")}
       <div className="deco-line" />
-      {block("Удобные соперники", c.easiest, "var(--ok)", "винрейт героя против них")}
+      {block("Наибольший винрейт", [...c.rows].sort((a,b)=>b.winRate-a.winRate).slice(0,8), "var(--ok)", "винрейт выбранного героя")}
     </div>
   );
 }
@@ -476,7 +481,7 @@ function GuideTab({
   const stat = detail?.stat;
   const typeMeta = HERO_TYPE_RU[hero?.heroType ?? ""] ?? HERO_TYPE_RU[""];
   const b = detail?.extra?.builds;
-  const c = detail?.extra?.counters;
+  const c = parseCounterRecord(detail?.extra?.counters);
   const heroById = useMemo(() => new Map(heroes.map((h) => [h.id, h])), [heroes]);
 
   const paragraphs: string[] = [];
@@ -498,10 +503,11 @@ function GuideTab({
     const earlyNames = b.early.map((p) => itemById.get(p.itemId)?.name).filter(Boolean).slice(0, 3).join(", ");
     paragraphs.push(`Стартовая покупка по данным матчей: ${earlyNames}. Затем билд развивается через предметы средней стадии — полный порядок выше во вкладке «Предметы и билд».`);
   }
-  if (c?.hardest?.length) {
-    const hard = c.hardest.slice(0, 3).map((m) => heroById.get(m.enemyHeroId)?.name).filter(Boolean).join(", ");
-    const easy = c.easiest.slice(0, 3).map((m) => heroById.get(m.enemyHeroId)?.name).filter(Boolean).join(", ");
-    paragraphs.push(`Матчапы: осторожнее против ${hard}. Лучшая цель для агрессии — ${easy}. Полная матрица — во вкладке «Матчапы».`);
+  if (c?.rows.length) {
+    const valid = [...c.rows].sort((a,b)=>a.winRate-b.winRate);
+    const low = valid.slice(0,3).map((m)=>heroById.get(m.enemyHeroId)?.name).filter(Boolean).join(", ");
+    const high = valid.slice(-3).reverse().map((m)=>heroById.get(m.enemyHeroId)?.name).filter(Boolean).join(", ");
+    paragraphs.push("Из доступной статистики: наименьший винрейт против " + low + "; наибольший против " + high + ". Это не гарантия результата отдельного матча. Подробности — во вкладке контрпиков.");
   }
 
   return (
