@@ -197,7 +197,7 @@ export function ToolCounterpicks({ heroes, items, onOpenHero }: {
               {oldest ? " Старейший снимок: " + new Date(oldest).toLocaleString("ru-RU") + "." : ""}
               {" Среднее по отдельным противникам не равно вероятности победы над всей командой: матчи могут пересекаться."}
             </div>
-            {modes.has("same-lane") ? <p className="mt-3 rounded-md border border-[var(--line)] p-2 text-xs text-[var(--muted2)]">Для части противников доступны только старые данные матчей с назначением на одну линию. Они не отражают весь состав. {modes.size > 1 ? "Разные типы статистики не усредняются." : ""}</p> : null}
+            {modes.has("same-lane") ? <p className="mt-3 rounded-md border border-[var(--line)] p-2 text-xs text-[var(--muted2)]">Статистика по линии: винрейт матча, когда герои были назначены на одну линию. Это не прогноз против всего вражеского состава; статистика по всей команде пока недоступна. {modes.size > 1 ? "Разные типы статистики не усредняются." : ""}</p> : null}
             {limited ? <p className="mt-3 rounded-md border border-[var(--line)] p-2 text-xs text-[var(--muted2)]">В части старых снимков есть только самые трудные и лёгкие матчапы; неполные строки не считаются полноценным рейтингом.</p> : null}
             {!!failures.length ? <div className="mt-3 rounded-md border border-[var(--line)] p-2 text-xs text-[var(--muted2)]">Нет выборки: {failures.map(id => heroName(heroById.get(id))).join(", ")}. <button type="button" className="underline" onClick={() => { failures.forEach(id => cache.current.delete(id)); setPending(true); setRetry(x => x + 1); }}>Повторить</button></div> : null}
             <div className="mt-4 space-y-3">

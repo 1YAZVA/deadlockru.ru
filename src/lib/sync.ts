@@ -336,32 +336,49 @@ async function syncCounters(): Promise<number> {
   type CounterRow = { hero_id: number; enemy_hero_id: number; wins: number; matches_played: number };
   const syncedAt = new Date();
   const days = 30;
-  const minUnix = Math.floor(syncedAt.getTime() / 86400000) * 86400 - days * 86400;
-  const rows = await fetchJson<CounterRow[]>(`${API}/v1/analytics/hero-counter-stats?min_matches=100&same_lane_filter=false&min_unix_timestamp=${minUnix}`);
+  // Documented default window: 30 days and same_lane_filter=true.
+  // Keep the exact cacheable query; the all-enemy variant times out upstream.
+  // No immediate retries on 504/503; the next normal sync keeps previous data.
+  const rows = await fetchJson<CounterRow[]>(API + "/v1/analytics/hero-counter-stats?min_matches=100", 45_000, 0);
   if (!Array.isArray(rows) || !rows.length) throw new Error("hero-counter-stats: пустой ответ");
-  const byHero = new Map<number, CounterRow[]>();
+  const active = await db.hero.findMany({ where: { playerSelectable: true, disabled: false }, select: { id: true } });
+  const ids = new Set(active.map(hero => hero.id));
+  if (ids.size < 2) throw new Error("hero-counter-stats: каталог героев недоступен");
+  const byHero = new Map<number, Map<number, CounterRow>>();
   for (const r of rows) {
-    if (!Number.isInteger(r.hero_id) || !Number.isInteger(r.enemy_hero_id) || !Number.isInteger(r.matches_played) || r.matches_played < 100 || !Number.isFinite(r.wins) || r.wins < 0 || r.wins > r.matches_played) continue;
-    if (!byHero.has(r.hero_id)) byHero.set(r.hero_id, []);
-    byHero.get(r.hero_id)!.push(r);
+    if (!r || !ids.has(r.hero_id) || !ids.has(r.enemy_hero_id) || r.hero_id === r.enemy_hero_id) continue;
+    if (!Number.isInteger(r.matches_played) || r.matches_played < 100 || !Number.isInteger(r.wins) || r.wins < 0 || r.wins > r.matches_played) continue;
+    if (!byHero.has(r.hero_id)) byHero.set(r.hero_id, new Map());
+    const found = byHero.get(r.hero_id)!;
+    const old = found.get(r.enemy_hero_id);
+    if (old && (old.matches_played !== r.matches_played || old.wins !== r.wins)) throw new Error("hero-counter-stats: несовместимые дубликаты");
+    found.set(r.enemy_hero_id, r);
   }
-  let records = 0;
-  for (const [heroId, list] of byHero) {
-    const parsed = list.map((r) => ({
+  // Validate all currently playable heroes and their opposing pairs before any write.
+  // A truncated/error response, or a new hero with insufficient data, must not
+  // replace a previously successful full or legacy snapshot.
+  const expected = ids.size - 1;
+  const covered = [...ids].filter(id => byHero.get(id)?.size === expected).length;
+  if (covered !== ids.size) {
+    throw new Error("hero-counter-stats: неполная матрица (" + covered + "/" + ids.size + " героев); старые данные сохранены");
+  }
+  const writes = [...ids].map(heroId => {
+    const parsed = [...byHero.get(heroId)!.values()].map(r => ({
       enemyHeroId: r.enemy_hero_id,
       matches: r.matches_played,
-      winRate: (r.wins / Math.max(1, r.matches_played)) * 100,
+      winRate: (r.wins / r.matches_played) * 100,
     }));
     const hardest = [...parsed].sort((a, b) => a.winRate - b.winRate).slice(0, 8);
     const easiest = [...parsed].sort((a, b) => b.winRate - a.winRate).slice(0, 8);
-    await db.heroExtra.upsert({
+    const countersJson = JSON.stringify({ hardest, easiest, all: parsed, mode: "same-lane", syncedAt: syncedAt.toISOString(), days });
+    return db.heroExtra.upsert({
       where: { heroId },
-      create: { heroId, countersJson: JSON.stringify({ hardest, easiest, all: parsed, mode: "all-enemies", syncedAt: syncedAt.toISOString(), days }), updatedAt: new Date() },
-      update: { countersJson: JSON.stringify({ hardest, easiest, all: parsed, mode: "all-enemies", syncedAt: syncedAt.toISOString(), days }), updatedAt: new Date() },
+      create: { heroId, countersJson, updatedAt: syncedAt },
+      update: { countersJson, updatedAt: syncedAt },
     });
-    records++;
-  }
-  return records;
+  });
+  await db.$transaction(writes);
+  return writes.length;
 }
 
 // 4. Топ-предметы и автобилды по каждому герою (65 запросов)

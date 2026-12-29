@@ -466,7 +466,7 @@ function CountersTab({ detail, heroes }: { detail: HeroDetail | null; heroes: He
   );
   return (
     <div className="space-y-6">
-      <p className="text-xs leading-relaxed text-[var(--muted2)]">Винрейт выбранного героя в матче, где противник играл за указанного героя. {c.mode === "same-lane" ? "Старая выборка: назначение на одну линию." : "Все противники, независимо от линии."} {c.completeSnapshot ? "" : "Доступны только крайние значения старого снимка. "} Минимум 100 матчей на пару.</p>
+      <p className="text-xs leading-relaxed text-[var(--muted2)]">Винрейт выбранного героя в матче, где противник играл за указанного героя. {c.mode === "same-lane" ? "Выборка матчей с назначением героев на одну линию." : "Все противники, независимо от линии."} {c.completeSnapshot ? "" : "Доступны только крайние значения старого снимка. "} Минимум 100 матчей на пару.</p>
       {block("Наименьший винрейт", [...c.rows].sort((a,b)=>a.winRate-b.winRate).slice(0,8), "var(--danger)", "винрейт выбранного героя")}
       <div className="deco-line" />
       {block("Наибольший винрейт", [...c.rows].sort((a,b)=>b.winRate-a.winRate).slice(0,8), "var(--ok)", "винрейт выбранного героя")}
