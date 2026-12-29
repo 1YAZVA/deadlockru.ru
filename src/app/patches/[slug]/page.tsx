@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs, PageShell } from "@/components/pages/page-shell";
-import { getPatches, sanitizeHtml, type Patch } from "@/lib/pages-data";
+import { getPatches, getHeroes, getItems, sanitizeHtml, type Patch } from "@/lib/pages-data";
 import { patchSlug } from "@/lib/slugs";
 import { ShareButtons } from "@/components/site/share-buttons";
+import { PatchBreakdown } from "@/components/pages/patch-journal";
+import { buildJournal, isBalancePatch } from "@/lib/patch-journal";
 import { Telegram } from "@/components/site/icons";
 
 export const dynamicParams = false;
@@ -71,13 +73,14 @@ export default async function PatchPage({ params }: { params: Promise<{ slug: st
   const next = idx >= 0 && idx < patches.length - 1 ? patches[idx + 1] : null;
 
   const body = sanitizeHtml(patch.contentRu || patch.content);
+  const journal = buildJournal(patch, getHeroes(), getItems());
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     headline: patch.titleRu || patch.title,
     datePublished: patch.pubDate,
     dateModified: patch.pubDate,
-    inLanguage: "ru",
+    inLanguage: patch.contentRu ? "ru" : "en",
     mainEntityOfPage: `https://deadlockru.ru/patches/${slug}/`,
     author: { "@type": "Organization", name: "Valve" },
     publisher: { "@type": "Organization", name: "Deadlock//RU" },
@@ -85,7 +88,7 @@ export default async function PatchPage({ params }: { params: Promise<{ slug: st
 
   return (
     <PageShell>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       <div className="container-dl py-8">
         <Breadcrumbs
@@ -96,25 +99,29 @@ export default async function PatchPage({ params }: { params: Promise<{ slug: st
           ]}
         />
 
-        <article className="mx-auto max-w-3xl">
+        <article className="mx-auto max-w-6xl">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted2)]">
             <time dateTime={patch.pubDate}>{fmtDate(patch.pubDate)}</time>
-            {patch.isPatch ? (
+            {isBalancePatch(patch) ? (
               <span className="rounded border border-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--accent)]">
                 патч
               </span>
             ) : null}
             <span>· источник: Valve</span>
+            <span>· {patch.contentRu ? "На русском" : "Оригинал (EN)"}</span>
           </div>
 
-          <h1 className="mt-3 font-display text-2xl font-bold leading-tight tracking-tight md:text-3xl">
+          <h1 className="mb-6 mt-3 font-display text-3xl font-bold leading-tight tracking-tight md:text-3xl">
             {patch.titleRu || patch.title}
           </h1>
 
-          <div
-            className="patch-content mt-6 space-y-3 text-sm leading-relaxed text-[var(--ink)] [&_a]:text-[var(--accent)] [&_a]:underline [&_h1]:mt-5 [&_h1]:font-display [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mt-5 [&_h2]:font-display [&_h2]:text-base [&_h2]:font-bold [&_h3]:mt-4 [&_h3]:font-semibold [&_img]:my-3 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-md [&_li]:ml-5 [&_li]:list-disc [&_p]:my-2 [&_strong]:text-[var(--ink)] [&_ul]:my-2"
-            dangerouslySetInnerHTML={{ __html: body }}
-          />
+          <PatchBreakdown journal={journal}/>
+          {journal.partial && <aside className="card-dl mt-5 border-[var(--accent)] p-4 text-sm text-[var(--muted2)]">Это архивная выдержка, а не полный патч. Оригинальная запись доступна по ссылке ниже.</aside>}
+          <div id="full-patch" className="mt-8 scroll-mt-24">
+            <h2 className="mb-4 font-display text-xl font-bold">{journal.partial ? "Текст архивной записи" : "Полный текст обновления"}</h2>
+            <div className="card-dl patch-content p-4 md:p-6"
+                 dangerouslySetInnerHTML={{ __html: body }} />
+          </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-[var(--line)] pt-5 text-sm">
             <a
@@ -123,7 +130,7 @@ export default async function PatchPage({ params }: { params: Promise<{ slug: st
               rel="noopener noreferrer"
               className="text-[var(--muted2)] transition-colors hover:text-[var(--ink)]"
             >
-              Оригинал в Steam ↗
+              {patch.source === "steam" ? "Оригинал в Steam ↗" : "Оригинал на форуме Valve ↗"}
             </a>
             <Link href="/patches/" className="text-[var(--accent)] hover:text-[var(--ink)]">
               ← Все патчи
@@ -147,7 +154,7 @@ export default async function PatchPage({ params }: { params: Promise<{ slug: st
             <span className="min-w-0 flex-1">
               <span className="block font-display text-sm font-bold">Патчи и мета — в Telegram</span>
               <span className="mt-0.5 block text-xs text-[var(--muted2)]">
-                Канал Deadlock//RU: новые патчи появляются через несколько минут после выхода.
+                Канал Deadlock//RU: новые патчи публикуются автоматически после выхода.
               </span>
             </span>
             <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">Подписаться →</span>

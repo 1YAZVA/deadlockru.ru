@@ -89,7 +89,7 @@ export function NewsSection() {
         right={
           <div className="flex flex-wrap items-center gap-2">
             <a href="/patches/" className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-xs text-[var(--muted2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]">
-              Архив патчей →
+              Наглядный журнал патчей →
             </a>
             <FreshChip at={lastAt} prefix="Свежая запись" />
           </div>
@@ -180,6 +180,7 @@ export function NewsSection() {
                   </div>
                   <ChevronDown className={`mt-1 h-5 w-5 shrink-0 text-[var(--muted2)] transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
                 </button>
+                <div className="px-5 pb-4"><a href={`/patches/${patchSlug(p)}/`} className="inline-flex rounded-lg border border-[var(--accent)] px-3 py-1.5 text-sm font-semibold text-[var(--accent)] hover:bg-[var(--panel)]">{p.isPatch ? "Разбор патча" : "Открыть обновление"} →</a></div>
                 {isOpen ? (
                   <div className="fade-in border-t border-[var(--line)] px-5 pb-5 pt-4">
                     <div className="patch-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }} />
