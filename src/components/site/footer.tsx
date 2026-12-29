@@ -137,6 +137,7 @@ export function SiteFooter({ lastSyncAt }: { lastSyncAt: string | null }) {
           <a href="https://www.playdeadlock.com" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[var(--ink)]">Официальный сайт игры ↗</a>
           <a href="/heroes/" className="transition-colors hover:text-[var(--ink)]">Все герои</a>
           <a href="/items/" className="transition-colors hover:text-[var(--ink)]">Все предметы</a>
+          <a href="/mod-manager/" className="transition-colors hover:text-[var(--accent)]">Скачать DeadlockRU Mod Manager</a>
           <a href="/patches/" className="transition-colors hover:text-[var(--ink)]">Патчи и обновления</a>
           <button
             type="button"

@@ -14,6 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/`, lastModified: now, changeFrequency: "hourly", priority: 1 },
     { url: `${BASE}/heroes/`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE}/items/`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE}/mod-manager/`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     { url: `${BASE}/patches/`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
   ];
 

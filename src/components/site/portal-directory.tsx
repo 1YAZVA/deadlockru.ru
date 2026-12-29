@@ -6,6 +6,7 @@ export function PortalDirectory() {
     { href: "/heroes/", title: "Все герои Deadlock" },
     { href: "/items/", title: "Предметы и магазин Deadlock" },
     { href: "/patches/", title: "Патчи и обновления Deadlock" },
+    { href: "/mod-manager/", title: "DeadlockRU Mod Manager — скачать" },
     ...PORTAL_ROUTES.map(route => ({ href: `/${route.slug}/`, title: route.title.split(" — ")[0] })),
   ];
   return (

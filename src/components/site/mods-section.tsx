@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Download, ExternalLink, Eye, Github, Heart, Search } from "lucide-react";
 import type { HeroRow, ModRow, ModsResponse } from "@/lib/site";
 import { apiGet, fmtDate, fmtInt, viaImgProxy } from "@/lib/site";
+import { DLMM_REPO, DLMM_SETUP, DLMM_PORTABLE, DLMM_PAGE } from "@/lib/mod-manager";
+import { readConsent } from "@/lib/analytics-consent";
 import { EmptyState, FreshChip, SectionHeader, Spinner, countLabel } from "./shared";
 
 /**
@@ -78,13 +80,12 @@ function catLabel(en: string) {
   return CATEGORY_RU[en] ?? en;
 }
 
-const DLMM_REPO = "https://github.com/1YAZVA/Deadlock-Mod-Manager";
-const DLMM_SETUP = `${DLMM_REPO}/releases/latest/download/Setup_DLMM.exe`;
-const DLMM_PORTABLE = `${DLMM_REPO}/releases/latest/download/DeadlockModManager-Portable-win64.zip`;
+
 const DLMM_FEATURES = ["Каталог GameBanana", "Установка .vpk в один клик", "Запуск с модами и в ваниле", "Без Python"];
 
 /** Клик по скачиванию — цель Метрики. Если счётчика нет, ссылка всё равно работает. */
 function trackDlmm(where: string) {
+  if (readConsent() !== "accepted") return;
   try {
     const w = window as unknown as {
       ym?: (id: number, action: string, goal: string, params?: Record<string, unknown>) => void;
@@ -151,14 +152,14 @@ function DlmmPromo() {
               className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0D1110] transition hover:brightness-110"
             >
               <Download className="h-4 w-4" aria-hidden />
-              Скачать для Windows · 30 МБ
+              Скачать для Windows
             </a>
             <a
               href={DLMM_PORTABLE}
               onClick={() => trackDlmm("portable")}
               className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-3.5 py-2 text-sm text-[var(--muted2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
             >
-              Портативная · 42 МБ
+              Portable ZIP
             </a>
             <a
               href={DLMM_REPO}
@@ -171,6 +172,9 @@ function DlmmPromo() {
               GitHub
             </a>
           </div>
+          <a href={DLMM_PAGE} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent)] hover:underline">
+            Подробнее о менеджере: инструкция и скриншоты <span aria-hidden>→</span>
+          </a>
           <p className="mt-2 text-[11px] text-[var(--muted2)]">
             Windows 10/11 · установщик без прав администратора · последняя версия с GitHub · лицензия MIT
           </p>
