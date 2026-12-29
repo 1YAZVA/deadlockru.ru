@@ -1,5 +1,8 @@
 name: telegram community news
 on:
+  push:
+    branches: [main]
+    paths: ["data/telegram-community-bootstrap.json"]
   schedule:
     - cron: "13 */2 * * *"
   workflow_dispatch:
@@ -34,10 +37,10 @@ jobs:
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-          MODE: ${{ github.event.inputs.mode || 'live' }}
+          MODE: ${{ github.event_name == 'push' && 'bootstrap' || github.event.inputs.mode || 'live' }}
         run: node scripts/telegram-community-notify.mjs
       - name: Persist delivery state
-        if: ${{ always() && (github.event_name == 'schedule' || github.event.inputs.mode == 'live') }}
+        if: ${{ always() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.mode == 'live') }}
         run: |
           git config user.name "deadlockru-bot"
           git config user.email "deadlockru.ru@gmail.com"

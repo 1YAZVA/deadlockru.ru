@@ -74,6 +74,17 @@ async function main(){
  const state=await loadState();
  if(state.day!==DAY){state.day=DAY;state.sentToday=0}
  if(!Number.isSafeInteger(state.sentToday)||state.sentToday<0)throw Error("Invalid daily counter");
+ if(process.env.MODE==="bootstrap"){
+   const item=JSON.parse(await readFile(path.join(process.cwd(),"data","telegram-community-bootstrap.json"),"utf8"));
+   if(!/^[a-f0-9]{24}$/.test(item.id)||!Number.isFinite(item.at)||item.at>NOW+60000||NOW-item.at>72*3600000)throw Error("Invalid or stale bootstrap post");
+   if(state.seen.some(x=>(typeof x==="string"?x:x.id)===item.id)){console.log("First post already handled; skipped");return}
+   if(state.sentToday>=3){console.log("Daily limit reached");return}
+   const post=buildPost(item,item.titleRu,item.leadRu);if(!post)throw Error("Invalid first post");
+   if(PREVIEW){console.log(post.text);return}
+   const status=await send(post);
+   if(status==="sent"||status==="uncertain"){state.seen.push({id:item.id,title:item.title,at:item.at,source:item.source,status});state.sentToday++;await save(state)}
+   console.log("Bootstrap delivery: "+status);if(status!=="sent")process.exitCode=1;return;
+ }
  const items=await sources();
  const official=await officialTitles();
  const selected=items.filter(item=>{const draft=editorialDraft(item,"");return draft!==false&&(draft||factualTitle(item))});
