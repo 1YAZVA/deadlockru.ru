@@ -1,6 +1,15 @@
 {
   "startedAt": "2026-12-29T00:45:24.764Z",
-  "seen": [],
+  "seen": [
+    {
+      "id": "7ea48fb48064d14afa202749",
+      "title": "2026 was the year of Deadlock—a high-quality live service antidote, lifted high by the power of fanart",
+      "at": 1798470000000,
+      "source": "pcgamer",
+      "status": "sent"
+    }
+  ],
   "day": "2026-12-29",
-  "sentToday": 0
+  "sentToday": 1,
+  "updatedAt": "2026-12-29T00:50:48.248Z"
 }
