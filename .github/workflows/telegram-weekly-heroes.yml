@@ -1,0 +1,73 @@
+name: telegram weekly heroes
+on:
+  push:
+    branches: [main]
+    paths: ["data/telegram-weekly-heroes-bootstrap.json"]
+  schedule:
+    - cron: "0 16 * * 1" # Monday 19:00 Moscow (UTC+3)
+  workflow_dispatch: {} # manual preview only
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-weekly-heroes
+  cancel-in-progress: false
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      MODE: ${{ github.event_name == 'push' && 'bootstrap' || github.event_name == 'schedule' && 'weekly' || 'preview' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate weekly calculation and template
+        run: node --test scripts/test-telegram-weekly-heroes.mjs
+      - name: Preview (never sends)
+        if: github.event_name == 'workflow_dispatch'
+        run: node scripts/telegram-weekly-heroes.mjs preview
+      - name: Prepare and reserve weekly post
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: node scripts/telegram-weekly-heroes.mjs prepare
+      - name: Persist reservation before delivery
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          if [ ! -f "$RUNNER_TEMP/deadlockru-weekly-heroes.json" ]; then exit 0; fi
+          git config user.name "deadlockru-bot"
+          git config user.email "deadlockru.ru@gmail.com"
+          git add data/telegram-weekly-heroes-state.json
+          git commit -m "chore(telegram): reserve weekly hero post [skip ci]"
+          for i in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main || exit 1
+          done
+          exit 1
+      - name: Deliver approved weekly post
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: node scripts/telegram-weekly-heroes.mjs send
+      - name: Persist Telegram receipt
+        if: always() && github.event_name != 'workflow_dispatch'
+        run: |
+          if [ ! -f "$RUNNER_TEMP/deadlockru-weekly-heroes.json" ]; then exit 0; fi
+          git config user.name "deadlockru-bot"
+          git config user.email "deadlockru.ru@gmail.com"
+          git add data/telegram-weekly-heroes-state.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore(telegram): store weekly hero receipt [skip ci]"
+          for i in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main || exit 1
+          done
+          exit 1
