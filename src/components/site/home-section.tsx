@@ -118,6 +118,9 @@ const MORE_LINKS = [
   { href: "/commands/", icon: Wrench, title: "Команды", desc: "Консольные команды и настройки" },
 ];
 
+// Интро показываем один раз за открытие страницы, как раньше.
+let introPlayed = false;
+
 type OnlineRange = "24h" | "7d" | "30d";
 const RANGE_MS: Record<OnlineRange, number> = { "24h": 24 * 3600_000, "7d": 7 * 24 * 3600_000, "30d": 30 * 24 * 3600_000 };
 
@@ -149,8 +152,48 @@ export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
 
   const patch = state?.latestBalancePatch ?? (state?.latestPatch?.isPatch ? state.latestPatch : null);
   const [video, setVideo] = useState(false);
+  const [intro, setIntro] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const manualVideo = useRef(false);
   const [range, setRange] = useState<OnlineRange>("24h");
+
+  // Сначала готовая страница и постер, затем прежняя заставка на ПК.
+  // Не тратим трафик на телефонах, медленном интернете и в режиме
+  // уменьшения движения. Ручная остановка отменяет отложенный автозапуск.
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)");
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      timer = setTimeout(() => {
+        if (manualVideo.current || !media.matches || connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType ?? "")) return;
+        const probe = document.createElement("video");
+        if (!probe.canPlayType("video/webm")) return;
+        setIntro(!introPlayed);
+        introPlayed = true;
+        setVideoReady(false);
+        setVideo(true);
+      }, 650);
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => {
+      window.removeEventListener("load", start);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+  const toggleVideo = () => {
+    manualVideo.current = true;
+    setVideoError(false);
+    setVideoReady(false);
+    if (!video) {
+      setIntro(!introPlayed);
+      introPlayed = true;
+    }
+    setVideo(!video);
+  };
+
   useEffect(() => {
     if (!video) return;
     const media = window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)");
@@ -187,10 +230,22 @@ export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
     <section>
       <div className="relative overflow-hidden border-b border-[var(--line)]">
         <div className="hero-bg-dl absolute inset-0" aria-hidden />
-        {/* Lightweight poster immediately; video requests only after explicit user action. */}
+        {/* Сначала постер; видео на ПК после готовности страницы. */}
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           <img src="/img/hero-poster.jpg" alt="" className="h-full w-full object-cover object-[center_30%] opacity-40" fetchPriority="high" />
-          {video && <video src="/video/hero-loop.webm" className="absolute inset-0 h-full w-full object-cover opacity-50" autoPlay muted loop playsInline preload="none" onError={() => { setVideo(false); setVideoError(true); }} />}
+          {video && <video
+            key={intro ? "intro" : "loop"}
+            src={intro ? "/video/hero-intro.webm" : "/video/hero-loop.webm"}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${videoReady ? "opacity-50" : "opacity-0"}`}
+            autoPlay muted loop={!intro} playsInline preload="auto"
+            onPlaying={() => setVideoReady(true)}
+            onEnded={() => { if (intro) { setVideoReady(false); setIntro(false); } }}
+            onError={() => {
+              setVideoReady(false);
+              if (intro) setIntro(false);
+              else { setVideo(false); setVideoError(true); }
+            }}
+          />}
           <div className="absolute inset-0 bg-gradient-to-b from-[#10161344] via-[#10161399] to-[#0d1110] md:bg-gradient-to-r md:from-[#0d1110f2] md:via-[#0d111099] md:to-[#0d111055]" />
         </div>
         <div className="container-dl relative">
@@ -206,7 +261,7 @@ export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
                 <a href="#roulette" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--line)] bg-[#0d1110ac] px-4 py-2 text-sm text-[var(--ink)] hover:border-[var(--accent)]"><Compass size={17} aria-hidden /> Рулетка</a>
               </div>
               <div className="mt-5 hidden items-center gap-2 text-[11px] text-[var(--muted2)] motion-safe:md:flex">
-                <button type="button" className="inline-flex min-h-8 items-center gap-1.5 hover:text-[var(--accent)]" aria-pressed={video} onClick={() => { setVideoError(false); setVideo(v => !v); }}>{video ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}{video ? "Остановить анимацию фона" : "Включить анимацию фона"}</button>
+                <button type="button" className="inline-flex min-h-8 items-center gap-1.5 hover:text-[var(--accent)]" aria-pressed={video} onClick={toggleVideo}>{video ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}{video ? "Остановить анимацию фона" : "Включить анимацию фона"}</button>
                 {videoError && <span role="status">Видео недоступно</span>}
               </div>
             </div>
