@@ -1,454 +1,293 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { ArrowRight, Radio, RefreshCw, Swords, Trophy, Users, Zap, BookOpen, Wrench, ShoppingBag, Shield, Blocks } from "lucide-react";
-import type { HeroRow, MetaResponse, StateData } from "@/lib/site";
-import { fmtInt, fmtDate, fmtSouls, timeAgo, HERO_TYPE_RU, wrColor } from "@/lib/site";
-import { HeroIcon, StatCard, WrBar, SectionHeader, FreshChip } from "./shared";
+import { ArrowRight, Radio, RefreshCw, Swords, Trophy, Users, Zap, BookOpen, Wrench, ShoppingBag, Shield, Blocks, Newspaper, Crosshair, Calculator, Compass, TrendingUp, ChartNoAxesColumn, Play, Pause } from "lucide-react";
+import type { HeroRow, MetaResponse, PatchHeadline, StateData } from "@/lib/site";
+import { fmtInt, HERO_TYPE_RU, wrColor } from "@/lib/site";
+import { heroSlug, patchSlug } from "@/lib/slugs";
+import { HeroIcon, StatCard, WrBar, SectionHeader } from "./shared";
 import type { TabKey } from "./header";
 
-// тяжёлые блоки — отдельными чанками, чтобы не раздувать стартовый JS
 const Roulette = dynamic(() => import("./roulette").then((m) => m.Roulette), {
   ssr: false,
-  loading: () => <div className="h-[420px]" aria-hidden />,
+  loading: () => <div className="card-dl flex min-h-48 items-center justify-center p-8 text-sm text-[var(--muted2)]" role="status">Загрузка рулетки…</div>,
 });
 const OnlineChart = dynamic(() => import("./online-chart").then((m) => m.OnlineChart), {
   ssr: false,
-  loading: () => <div className="h-44" aria-hidden />,
+  loading: () => <div className="flex h-44 items-center justify-center text-xs text-[var(--muted2)]" role="status">Загрузка графика…</div>,
 });
 
-/**
- * Фон обложки — в несколько слоёв, чтобы обложка никогда не выглядела пусто:
- *   1) статичный постер (self-host /img/hero-poster.jpg — грузится всегда и везде);
- *   2) интро-ролик — один раз при входе/перезагрузке страницы;
- *   3) зацикленный ролик — он уже играет под интро, поэтому переход идёт
- *      кроссфейдом: без чёрного кадра, повторной загрузки и «прыжка».
- * Если WebM/VP9 не поддержан или ролики не загрузились — остаётся постер.
- * Видео — только десктоп и только без prefers-reduced-motion; на мобильном остаётся
- * статичный фон (ноль трафика на видео). Шейд сверху сохраняет читаемость.
- */
-const INTRO_SRC = "/video/hero-intro.webm";
-const LOOP_SRC = "/video/hero-loop.webm";
-// интро — один раз за загрузку страницы: возврат на «Главную» внутри SPA его не повторяет
-let introShown = false;
-
-function HeroVideoBg() {
-  const [enabled, setEnabled] = useState(false);
-  const [withIntro] = useState(() => !introShown);
-  const [introOn, setIntroOn] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
-  const [introGone, setIntroGone] = useState(false);
-  const [introOk, setIntroOk] = useState(true);
-  const [loopOk, setLoopOk] = useState(true);
-  const loopRef = useRef<HTMLVideoElement | null>(null);
-
+/** Keep costly interactive widgets off the critical loading path, not their actual content. */
+function NearViewport({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 768px)").matches;
-    const noMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (!desktop || noMotion || saveData) return;
-    // VP9/WebM: Chrome, Edge, Firefox и Safari 16+. Без поддержки — статичный постер.
-    const probe = document.createElement("video");
-    const canLocal =
-      probe.canPlayType('video/webm; codecs="vp9"') !== "" || probe.canPlayType("video/webm") !== "";
-    if (!canLocal) return;
-    introShown = true;
-    setEnabled(true);
-  }, []);
+    if (!ref.current || ready) return;
+    if (!("IntersectionObserver" in window)) { setReady(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setReady(true); observer.disconnect(); }
+    }, { rootMargin: "280px" });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ready]);
+  return <div ref={ref}>{ready ? children : fallback}</div>;
+}
 
-  // интро закончилось (или сломалось) — цикл стартует с первого кадра и проявляется кроссфейдом
-  const endIntro = () => {
-    setIntroDone(true);
-    const v = loopRef.current;
-    if (!v) return;
-    try { v.currentTime = 0; } catch {}
-    v.play().catch(() => {});
-  };
+const dateLabel = (iso?: string | null) => {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "";
+  return new Intl.DateTimeFormat("ru-RU", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
+};
 
-  // страховка: если transitionend не пришёл, всё равно снимаем интро с экрана
-  useEffect(() => {
-    if (!introDone) return;
-    const t = setTimeout(() => setIntroGone(true), 1100);
-    return () => clearTimeout(t);
-  }, [introDone]);
+const measurementLabel = (iso?: string | null) => {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "—";
+  return new Intl.DateTimeFormat("ru-RU", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(iso)) + " UTC";
+};
 
+function PatchCard({ patch, newest }: { patch: PatchHeadline | null; newest: PatchHeadline | null }) {
   return (
-    <div className="hero-video-dl" aria-hidden>
-      {/* слой 1: постер — всегда */}
-      <div className="hero-poster-dl" />
-      {/* слой 2: интро + зацикленный фон (только десктоп, WebM) */}
-      {enabled ? (
+    <aside className="relative min-w-0 overflow-hidden rounded-2xl border border-[#c8a96a55] bg-[#0d1110e8] p-5 shadow-2xl sm:p-6" aria-label="Обновления игры">
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.15em] text-[var(--accent)]"><Newspaper size={15} aria-hidden /> Последний патч</p>
+        {patch && <time className="shrink-0 text-[11px] text-[var(--muted2)]" dateTime={patch.pubDate}>{dateLabel(patch.pubDate)}</time>}
+      </div>
+      {patch ? (
         <>
-          {loopOk ? (
-            <video
-              ref={loopRef}
-              className="hero-film"
-              src={LOOP_SRC}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="auto"
-              onError={() => setLoopOk(false)}
-            />
-          ) : null}
-          {introOk && !introGone && withIntro ? (
-            <video
-              className={`hero-film hero-film-intro${introOn && !introDone ? " is-on" : ""}`}
-              src={INTRO_SRC}
-              autoPlay
-              muted
-              loop={!loopOk}
-              playsInline
-              preload="auto"
-              poster="/img/hero-poster.jpg"
-              onPlaying={() => setIntroOn(true)}
-              onEnded={endIntro}
-              onError={() => {
-                setIntroOk(false);
-                endIntro();
-              }}
-              onTransitionEnd={(e) => {
-                if (e.propertyName === "opacity" && introDone) setIntroGone(true);
-              }}
-            />
-          ) : null}
+          <h2 className="mt-3 break-words font-display text-xl font-bold leading-snug text-[var(--ink)] sm:text-2xl">{patch.title}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--muted2)]">Все изменения, герои, предметы и механики в журнале обновлений.</p>
+          <a href={`/patches/${patchSlug(patch)}/`} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[#0d1110] transition-colors hover:bg-[#e2c48a]">Читать патч <ArrowRight size={16} aria-hidden /></a>
         </>
-      ) : null}
-      <div className="hero-video-shade" />
-    </div>
+      ) : <p className="mt-3 text-sm text-[var(--muted2)]">Последний балансный патч пока не загружен. Все опубликованные обновления доступны в журнале.</p>}
+      {newest && newest.id !== patch?.id && (
+        <a href={`/patches/${patchSlug(newest)}/`} className="group mt-5 flex min-w-0 items-center gap-3 border-t border-[var(--line)] pt-4 text-left">
+          <span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--muted2)]">Свежая новость · {dateLabel(newest.pubDate)}</span><span className="mt-1 block break-words text-sm font-medium group-hover:text-[var(--accent)]">{newest.title}</span></span>
+          <ArrowRight className="shrink-0 text-[var(--accent)]" size={17} aria-hidden />
+        </a>
+      )}
+      <a href="/patches/" className="mt-4 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline">Все патчи и новости <ArrowRight size={13} aria-hidden /></a>
+    </aside>
   );
 }
 
+type HeroRanking = { hero: HeroRow; heroId: number; winRate: number; pickRate: number; matches: number; updatedAt?: string };
+
+function Rankings({ list, by, title }: { list: HeroRanking[]; by: "winRate" | "pickRate"; title: string }) {
+  const pick = by === "pickRate";
+  return (
+    <article className="card-dl min-w-0 p-4 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-display text-base font-bold"><span className={pick ? "text-[var(--spirit)]" : "text-[var(--ok)]"}>{pick ? <Users size={19} aria-hidden /> : <TrendingUp size={19} aria-hidden />}</span>{title}</h3>
+        <span className="text-[11px] text-[var(--muted2)]">{pick ? "По частоте выбора" : "По доле побед"}</span>
+      </div>
+      {list.length === 0 ? <p className="flex min-h-32 items-center justify-center text-center text-sm text-[var(--muted2)]">Недостаточно данных статистики.<br />Проверьте раздел меты позже.</p> : (
+        <ol className="space-y-1">
+          {list.map((m, i) => <li key={m.hero.id}>
+            <a href={`/heroes/${heroSlug(m.hero)}/`} className="group flex min-h-[56px] min-w-0 items-center gap-2 rounded-lg px-1 py-1.5 transition-colors hover:bg-[var(--accent-hover)] sm:gap-3 sm:px-2">
+              <span className="w-4 shrink-0 text-xs tabular-nums text-[var(--muted2)]">{i + 1}</span>
+              <HeroIcon hero={m.hero} size={38} rounded={7} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold group-hover:text-[var(--accent)]">{m.hero.nameRu || m.hero.name}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-[var(--muted2)]">{fmtInt(m.matches)} матчей</span>
+              </span>
+              <div className="w-[5.2rem] shrink-0 text-right sm:w-[6.5rem]">
+                <span className="block text-sm font-bold tabular-nums" style={{ color: pick ? "var(--spirit)" : wrColor(m.winRate) }}>{m[by].toFixed(1)}%</span>
+                {!pick && <WrBar wr={m.winRate} />}
+                {pick && <span className="block text-[10px] text-[var(--muted2)]">доля выбора</span>}
+              </div>
+            </a>
+          </li>)}
+        </ol>
+      )}
+    </article>
+  );
+}
+
+const QUICK_LINKS = [
+  { href: "/heroes/", icon: Users, tone: "var(--spirit)", title: "Герои", desc: "Роли, характеристики и способности" },
+  { href: "/items/", icon: ShoppingBag, tone: "var(--weapon)", title: "Предметы", desc: "Магазин с ценами и свойствами" },
+  { href: "/counterpicks/", icon: Crosshair, tone: "var(--danger)", title: "Контрпики", desc: "Подбор героя против соперников" },
+  { href: "/player-analysis/", icon: ChartNoAxesColumn, tone: "var(--vitality)", title: "Статистика игрока", desc: "Матчи, ранг и личная аналитика" },
+  { href: "/build-calculator/", icon: Calculator, tone: "var(--accent)", title: "Калькулятор билдов", desc: "Сравнение сборок и урона" },
+  { href: "/guides/", icon: BookOpen, tone: "var(--accent)", title: "Гайды", desc: "Советы по героям и игре" },
+];
+
+const MORE_LINKS = [
+  { href: "/mods/", icon: Blocks, title: "Моды", desc: "Каталог модификаций с фильтрами" },
+  { href: "/leaderboard/", icon: Trophy, title: "Лидерборд", desc: "Рейтинг игроков по пяти регионам" },
+  { href: "/esports/", icon: Shield, title: "Киберспорт", desc: "Турниры, команды и матчи" },
+  { href: "/commands/", icon: Wrench, title: "Команды", desc: "Консольные команды и настройки" },
+];
+
 type OnlineRange = "24h" | "7d" | "30d";
+const RANGE_MS: Record<OnlineRange, number> = { "24h": 24 * 3600_000, "7d": 7 * 24 * 3600_000, "30d": 30 * 24 * 3600_000 };
 
-const RANGE_MS: Record<OnlineRange, number> = {
-  "24h": 24 * 3600_000,
-  "7d": 7 * 24 * 3600_000,
-  "30d": 30 * 24 * 3600_000,
-};
-
-export function HomeSection({
-  state, heroes, meta, onNavigate, onOpenHero,
-}: {
+export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
   state: StateData | null;
   heroes: HeroRow[];
   meta: MetaResponse | null;
   onNavigate: (t: TabKey) => void;
   onOpenHero: (heroId: number) => void;
 }) {
-  const heroById = useMemo(() => new Map(heroes.map((h) => [h.id, h])), [heroes]);
-  const metaHeroList = useMemo(() => {
-    if (!state?.topMeta) return [];
-    return state.topMeta
-      .map((m) => ({ ...m, hero: heroById.get(m.heroId) }))
-      .filter((x) => x.hero);
-  }, [state, heroById]);
+  const heroById = useMemo(() => new Map(heroes.map(h => [h.id, h])), [heroes]);
+  const rankings = useMemo(() => {
+    const rows = new Map<number, HeroRanking>();
+    const add = (r: Omit<HeroRanking, "hero">) => {
+      const hero = heroById.get(r.heroId);
+      if (hero && r.matches > 0 && Number.isFinite(r.winRate) && Number.isFinite(r.pickRate)) rows.set(r.heroId, { ...r, hero });
+    };
+    // Full hero statistics, then current meta rows take precedence if available.
+    for (const hero of heroes) if (hero.stat) add(hero.stat);
+    for (const row of meta?.rows ?? []) add(row);
+    // A cached state top-list supports winrate fallback, but never pretends to be a full popularity ranking.
+    const fullRows = [...rows.values()];
+    const pick = fullRows.length > 1 ? [...fullRows].sort((a, b) => b.pickRate - a.pickRate || b.matches - a.matches || a.heroId - b.heroId).slice(0, 5) : [];
+    if (!rows.size) for (const row of state?.topMeta ?? []) add(row);
+    const win = [...rows.values()].sort((a, b) => b.winRate - a.winRate || b.matches - a.matches || a.heroId - b.heroId).slice(0, 5);
+    const latestAt = meta?.updatedAt || fullRows.map(r => r.updatedAt || "").sort().pop() || null;
+    return { pick, win, latestAt };
+  }, [heroes, heroById, meta, state?.topMeta]);
 
+  const patch = state?.latestBalancePatch ?? (state?.latestPatch?.isPatch ? state.latestPatch : null);
+  const [video, setVideo] = useState(false);
+  const [videoError, setVideoError] = useState(false);
   const [range, setRange] = useState<OnlineRange>("24h");
+  useEffect(() => {
+    if (!video) return;
+    const media = window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)");
+    if (!media.matches) { setVideo(false); return; }
+    const stop = () => { if (!media.matches) setVideo(false); };
+    media.addEventListener("change", stop);
+    return () => media.removeEventListener("change", stop);
+  }, [video]);
 
-  /**
-   * График онлайна. Диапазоны: 24 часа / 7 дней / 30 дней.
-   * Шкала Y — в тыс. игроков, авто-домен с запасом; X — время.
-   * Для 7д/30д точки агрегируются по часам (средняя за час) — кривая читается,
-   * даже когда накопились тысячи замеров.
-   */
   const online = useMemo(() => {
-    const pts = (state?.onlineHistory ?? [])
-      .map((p) => ({ at: new Date(p.at).getTime(), v: p.count }))
-      .filter((p) => Number.isFinite(p.at));
-    const since = Date.now() - RANGE_MS[range];
-    const win = pts.filter((p) => p.at >= since);
+    const pts = (state?.onlineHistory ?? []).map(p => ({ at: Date.parse(p.at), v: p.count })).filter(p => Number.isFinite(p.at));
+    // Use the last snapshot for a deterministic SSR range and label its timestamp.
+    const latest = pts.reduce((at, p) => Math.max(at, p.at), 0);
+    const since = latest - RANGE_MS[range];
+    const win = pts.filter(p => p.at >= since);
     const bucketMs = range === "24h" ? 0 : range === "7d" ? 3600_000 : 3 * 3600_000;
     let out: { t: string; v: number; at: number }[] = [];
-    if (!bucketMs) {
-      out = win.map((p) => ({
-        at: p.at,
-        t: new Date(p.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
-        v: p.v,
-      }));
-    } else {
+    if (!bucketMs) out = win.map(p => ({ ...p, t: new Date(p.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) }));
+    else {
       const acc = new Map<number, { s: number; n: number }>();
       for (const p of win) {
         const key = Math.floor(p.at / bucketMs) * bucketMs;
         const a = acc.get(key) ?? { s: 0, n: 0 };
-        a.s += p.v;
-        a.n += 1;
-        acc.set(key, a);
+        a.s += p.v; a.n += 1; acc.set(key, a);
       }
-      out = [...acc.entries()]
-        .sort((a, b) => a[0] - b[0])
-        .map(([at, a]) => ({
-          at,
-          t:
-            range === "7d"
-              ? new Date(at).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) +
-                " " +
-                new Date(at).toLocaleTimeString("ru-RU", { hour: "2-digit" }) + "ч"
-              : new Date(at).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }),
-          v: Math.round(a.s / a.n),
-        }));
-      // пока данных мало (один часовой бакет) — показываем сырые замеры, а не пустую карточку
-      if (out.length <= 1) {
-        out = win.map((p) => ({
-          at: p.at,
-          t: new Date(p.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
-          v: p.v,
-        }));
-      }
+      out = [...acc.entries()].sort((a, b) => a[0] - b[0]).map(([at, a]) => ({ at, v: Math.round(a.s / a.n), t: range === "7d" ? new Date(at).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) + " " + new Date(at).toLocaleTimeString("ru-RU", { hour: "2-digit" }) + "ч" : new Date(at).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) }));
+      if (out.length <= 1) out = win.map(p => ({ ...p, t: new Date(p.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }));
     }
-    const measured = pts.length;
-    const spanDays = pts.length > 1 ? (pts[pts.length - 1].at - pts[0].at) / 86_400_000 : 0;
-    return { data: out, measured, spanDays, total: pts.length };
-  }, [state, range]);
+    return { data: out, measured: pts.length };
+  }, [state?.onlineHistory, range]);
+  const syncAt = Object.values(state?.sync ?? {}).map(v => v?.at || "").sort().pop() || null;
 
   return (
     <section>
-      {/* ---- обложка (как до патча): компактный блок с фоновым видео, ---- */}
-      <div className="relative overflow-hidden">
+      <div className="relative overflow-hidden border-b border-[var(--line)]">
         <div className="hero-bg-dl absolute inset-0" aria-hidden />
-        <HeroVideoBg />
-        <div className="hero-grid-dl absolute inset-0" aria-hidden />
-        <div className="container-dl relative flex flex-col items-center py-16 text-center md:py-20">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-4 py-1.5 text-xs text-[var(--muted2)]">
-            <span className="dot-dl" />
-            Данные обновляются автоматически · {state ? `${fmtInt(state.counts.heroes)} героев · ${fmtInt(state.counts.items)} предметов · ${fmtInt(state.counts.leaderboardPlayers)} игроков в рейтинге` : "загрузка..."}
-          </span>
-          <h1 className="hero-title-dl mt-8 font-deco text-5xl leading-none md:text-7xl">Deadlock</h1>
-          <p className="mt-3 font-display text-lg font-semibold uppercase tracking-[0.2em] md:text-xl">
-            <span style={{ color: "var(--weapon)" }}>Онлайн.</span>{" "}
-            <span style={{ color: "var(--spirit)" }}>Герои.</span>{" "}
-            <span style={{ color: "var(--vitality)" }}>Патчи.</span>{" "}
-            <span style={{ color: "var(--accent)" }}>Киберспорт.</span>
-          </p>
-          <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[var(--muted2)] md:text-base">
-            Глобальный портал о Deadlock на русском: живой онлайн Steam, полные каталоги героев и предметов,
-            автоматическая лента патчей Valve, лидерборды пяти регионов, киберспортивная сцена,
-            мета-аналитика и уникальные инструменты — всё на живых данных.
-          </p>
+        {/* Lightweight poster immediately; video requests only after explicit user action. */}
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <img src="/img/hero-poster.jpg" alt="" className="h-full w-full object-cover object-[center_30%] opacity-40" fetchPriority="high" />
+          {video && <video src="/video/hero-loop.webm" className="absolute inset-0 h-full w-full object-cover opacity-50" autoPlay muted loop playsInline preload="none" onError={() => { setVideo(false); setVideoError(true); }} />}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#10161344] via-[#10161399] to-[#0d1110] md:bg-gradient-to-r md:from-[#0d1110f2] md:via-[#0d111099] md:to-[#0d111055]" />
         </div>
-
-        {/* ---- свежее обновление + живые счётчики — на том же видеофоне: фон тянется до красной черты ---- */}
         <div className="container-dl relative">
-          <div className="flex justify-center pt-8 pb-6">
-            {state?.latestPatch ? (
-              <button
-                type="button"
-                onClick={() => onNavigate("news")}
-                className="relative z-10 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--accent)] bg-[rgba(200,169,106,0.08)] px-4 py-2.5 text-sm transition-colors hover:bg-[rgba(200,169,106,0.18)]"
-                title="Открыть патч-ноуты и новости"
-              >
-                <span className="dot-dl shrink-0" />
-                <span className="min-w-0 text-left leading-snug">
-                  {state.latestPatch.isPatch ? "Свежий патч:" : "Свежее обновление:"}{" "}
-                  <b className="break-words">{state.latestPatch.title}</b>
-                </span>
-                <span className="hidden whitespace-nowrap text-xs text-[var(--muted2)] sm:inline">{fmtDate(state.latestPatch.pubDate)}</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden />
-              </button>
-            ) : null}
+          <div className="grid items-center gap-7 py-9 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-10 md:py-14 lg:py-16">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[#0d1110bf] px-3 py-1.5 text-xs font-medium text-[var(--muted2)]"><span className="dot-dl" /> Русскоязычный портал сообщества</p>
+              <h1 className="hero-title-dl mt-5 font-deco text-[clamp(2.5rem,7vw,4.6rem)] leading-[1.05]">Deadlock<span className="font-display text-[0.6em] font-bold tracking-tight text-[var(--ink)]">//RU</span></h1>
+              <p className="mt-4 max-w-xl font-display text-xl font-semibold text-[var(--ink)] md:text-2xl">Всё для следующего матча</p>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#d3d5cf] sm:text-base">Актуальная мета, русские патчи, герои, предметы, гайды и инструменты. Статистика реальных матчей обновляется автоматически.</p>
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <a href="/heroes/" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[#0d1110] transition-colors hover:bg-[#e2c48a]"><Users size={17} aria-hidden /> Выбрать героя <ArrowRight size={16} aria-hidden /></a>
+                <a href="/meta/" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#c8a96a88] bg-[#0d1110ac] px-4 py-2 text-sm font-semibold text-[var(--ink)] hover:border-[var(--accent)]"><TrendingUp size={17} aria-hidden /> Смотреть мету</a>
+                <a href="#roulette" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--line)] bg-[#0d1110ac] px-4 py-2 text-sm text-[var(--ink)] hover:border-[var(--accent)]"><Compass size={17} aria-hidden /> Рулетка</a>
+              </div>
+              <div className="mt-5 hidden items-center gap-2 text-[11px] text-[var(--muted2)] motion-safe:md:flex">
+                <button type="button" className="inline-flex min-h-8 items-center gap-1.5 hover:text-[var(--accent)]" aria-pressed={video} onClick={() => { setVideoError(false); setVideo(v => !v); }}>{video ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}{video ? "Остановить анимацию фона" : "Включить анимацию фона"}</button>
+                {videoError && <span role="status">Видео недоступно</span>}
+              </div>
+            </div>
+            <PatchCard patch={patch} newest={state?.latestPatch ?? null} />
           </div>
-
-          {/* ---- живые счётчики (кликабельные — ведут в свой раздел) ---- */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-            <StatCard live label="Онлайн Steam" value={state ? fmtInt(state.online?.count ?? 0) : "…"} sub={state?.online ? `${timeAgo(state.online.at)}${state.online.peak ? ` · пик 24 ч: ${fmtInt(state.online.peak)}` : ""}` : ""} color="var(--ok)" />
-            <StatCard live label="Матчей идёт" value={state ? fmtInt(state.counts.activeMatches) : "…"} sub="в этот момент" color="var(--danger)" />
-            <StatCard label="Героев в каталоге" value={state ? fmtInt(state.counts.heroes) : "…"} sub="полные статы и билды" color="var(--spirit)" onClick={() => onNavigate("heroes")} />
-            <StatCard label="Предметов в магазине" value={state ? fmtInt(state.counts.items) : "…"} sub="с ценами и тирами" color="var(--weapon)" onClick={() => onNavigate("items")} />
-            <StatCard label="Игроков в рейтинге" value={state ? fmtInt(state.counts.leaderboardPlayers) : "…"} sub="5 регионов" color="var(--accent)" onClick={() => onNavigate("leaderboard")} />
-            <StatCard label="Материалов в базе" value={state ? fmtInt(state.counts.patches) : "…"} sub="патчей и новостей" color="var(--vitality)" onClick={() => onNavigate("news")} />
+          <div className="grid grid-cols-2 gap-2 pb-5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+            <StatCard label="Онлайн Steam" live={Boolean(state?.online)} value={state?.online ? fmtInt(state.online.count) : "—"} sub={state?.online ? `${measurementLabel(state.online.at)}${state.online.peak ? ` · пик: ${fmtInt(state.online.peak)}` : ""}` : "нет свежего замера"} color="var(--ok)" />
+            <StatCard label="Матчей идёт" value={state?.counts.activeMatches ? fmtInt(state.counts.activeMatches) : "—"} sub="по последнему снимку" color="var(--danger)" />
+            <StatCard label="Героев" value={state ? fmtInt(state.counts.heroes) : "—"} sub="каталог и статы" color="var(--spirit)" onClick={() => onNavigate("heroes")} />
+            <StatCard label="Предметов" value={state ? fmtInt(state.counts.items) : "—"} sub="игровой магазин" color="var(--weapon)" onClick={() => onNavigate("items")} />
+            <StatCard label="В рейтинге" value={state ? fmtInt(state.counts.leaderboardPlayers) : "—"} sub="5 регионов" color="var(--accent)" onClick={() => onNavigate("leaderboard")} />
+            <StatCard label="Патчей и новостей" value={state ? fmtInt(state.counts.patches) : "—"} sub="журнал обновлений" color="var(--vitality)" onClick={() => onNavigate("news")} />
           </div>
-          {/* хвост видеофона 44px: фон доходит ровно до верхней кромки рулетки (у .rl теперь margin: 0) */}
-          <div className="h-11" aria-hidden />
         </div>
       </div>
 
       <div className="container-dl">
-        {/* ---- рулетка «Кем играть?» — фирменная фишка, как на deadlockru.ru ---- */}
-        <div className="container-dl px-0">
-          <Roulette heroes={heroes} meta={meta} onOpenHero={onOpenHero} onNavigate={onNavigate} />
+        <section className="mt-7" aria-label="Быстрый доступ">
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Быстрый доступ</h2><a href="/tools/" className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline">Все инструменты <ArrowRight size={14} aria-hidden /></a></div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+            {QUICK_LINKS.map(({ href, icon: Icon, tone, title, desc }) => <a key={href} href={href} className="card-dl group flex min-w-0 flex-col gap-2 p-3 transition-colors hover:border-[var(--accent)] sm:p-4">
+              <div className="flex items-center justify-between gap-2"><Icon size={21} style={{ color: tone }} aria-hidden /><ArrowRight size={14} className="shrink-0 text-[var(--muted2)] group-hover:text-[var(--accent)]" aria-hidden /></div>
+              <h3 className="break-words text-sm font-bold leading-snug">{title}</h3><p className="text-xs leading-relaxed text-[var(--muted2)]">{desc}</p>
+            </a>)}
+          </div>
+        </section>
+
+        <section className="mt-8" aria-labelledby="home-meta-title">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div><p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[var(--accent)]">Статистика реальных матчей</p><h2 id="home-meta-title" className="mt-1 font-display text-xl font-bold sm:text-2xl">Актуальная мета Deadlock</h2><p className="mt-1 text-xs text-[var(--muted2)]">{rankings.latestAt ? `Данные на ${dateLabel(rankings.latestAt)}` : "Последние доступные данные"} · высокий винрейт сам по себе не гарантирует победу.</p></div>
+            <a href="/meta/" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--line)] px-3 text-xs font-semibold text-[var(--accent)] hover:border-[var(--accent)]">Вся мета <ArrowRight size={15} aria-hidden /></a>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Rankings title="Лидеры по победам" by="winRate" list={rankings.win} />
+            <Rankings title="Популярные герои" by="pickRate" list={rankings.pick} />
+          </div>
+        </section>
+
+        <section id="roulette" className="mt-8 scroll-mt-24" aria-label="Рулетка выбора героя">
+          <NearViewport fallback={<div className="card-dl flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center"><Compass className="text-[var(--accent)]" size={26} aria-hidden /><h2 className="font-display text-lg font-bold">Кем играть?</h2><p className="text-sm text-[var(--muted2)]" role="status">Загрузка рулетки героев и билдов…</p></div>}>
+            <Roulette heroes={heroes} meta={meta} onOpenHero={onOpenHero} onNavigate={onNavigate} />
+          </NearViewport>
+        </section>
+
+        {state && state.activeMatches.length > 0 && <section className="mt-8" aria-label="Активные матчи">
+          <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Swords size={19} className="text-[var(--accent)]" aria-hidden /> Активные матчи</h2><span className="text-xs text-[var(--muted2)]">Последний снимок</span></div>
+          <div className="flex min-w-0 gap-2 overflow-x-auto pb-2">
+            {state.activeMatches.slice(0, 6).map(m => <div key={m.id} className="card-dl shrink-0 p-3">
+              <p className="mb-2 flex items-center gap-2 text-xs text-[var(--muted2)]">Матч #{m.id} · {m.min} мин</p>
+              <div className="flex items-center gap-1">{m.a.slice(0, 6).map((id, i) => <HeroIcon key={`a${i}`} hero={heroById.get(id)} size={21} rounded={4} />)}<Swords size={14} className="mx-1 text-[var(--accent)]" aria-hidden />{m.b.slice(0, 6).map((id, i) => <HeroIcon key={`b${i}`} hero={heroById.get(id)} size={21} rounded={4} />)}</div>
+            </div>)}
+          </div>
+        </section>}
+
+        <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <section className="card-dl min-w-0 p-4 sm:p-5" aria-label="График онлайна Steam">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-display text-base font-bold"><Radio size={18} className="text-[var(--ok)]" aria-hidden /> Онлайн в Steam</h2><span className="font-display text-xl font-bold tabular-nums">{state?.online ? fmtInt(state.online.count) : "—"}</span></div>
+            <div className="mb-3 inline-flex max-w-full rounded-full border border-[var(--line)] bg-[var(--panel2)] p-1">
+              {([{ k: "24h", l: "24 часа" }, { k: "7d", l: "7 дней" }, { k: "30d", l: "30 дней" }] as {k:OnlineRange;l:string}[]).map(({k,l}) => <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)} className={`min-h-8 rounded-full px-3 text-xs transition-colors ${range === k ? "bg-[var(--accent)] font-semibold text-[#0D1110]" : "text-[var(--muted2)] hover:text-[var(--ink)]"}`}>{l}</button>)}
+            </div>
+            {online.data.length > 1 ? <NearViewport fallback={<div className="h-44" aria-hidden />}><div className="h-44"><OnlineChart data={online.data} peak={state?.online?.peak ?? null} /></div></NearViewport> : <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-[var(--line)] bg-[var(--panel2)] px-6 text-center text-xs text-[var(--muted2)]">Недостаточно замеров для этого периода. Накоплено {fmtInt(online.measured)} замеров.</div>}
+            <p className="mt-3 text-xs leading-relaxed text-[var(--muted2)]">Источник: официальная статистика Steam. {state?.online ? `Последний замер: ${measurementLabel(state.online.at)}.` : "Свежий замер пока недоступен."} {range === "24h" ? "Каждый замер" : range === "7d" ? "Среднее за час" : "Среднее за 3 часа"}.</p>
+          </section>
+          <section className="card-dl min-w-0 p-4 sm:p-5" aria-label="Другие разделы портала">
+            <h2 className="mb-3 font-display text-base font-bold">Другие разделы</h2>
+            <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+              {MORE_LINKS.map(({href, icon: Icon, title, desc}) => <li key={href} className="min-w-0"><a href={href} className="group flex min-h-12 items-center gap-3 rounded-lg border border-transparent p-2 hover:border-[var(--line)] hover:bg-[var(--panel2)]"><Icon size={19} className="shrink-0 text-[var(--accent)]" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[var(--muted2)]">{desc}</span></span><ArrowRight size={14} className="shrink-0 text-[var(--muted2)] group-hover:text-[var(--accent)]" aria-hidden /></a></li>)}
+            </ul>
+          </section>
         </div>
 
-        {/* ---- бегущая строка живых матчей (скорость снижена: 100 с вместо 85) ---- */}
-        {state && state.activeMatches.length > 0 ? (
-          <div className="mt-6 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--panel2)] py-3" aria-label="Тикер активных матчей">
-            <div className="marquee-dl px-4">
-              {[...state.activeMatches, ...state.activeMatches].map((m, i) => (
-                <span key={`${m.id}-${i}`} className="inline-flex items-center gap-2 whitespace-nowrap text-xs text-[var(--muted2)]">
-                  <span className="live-pill">LIVE</span>
-                  <span>#{m.id}</span>
-                  <span>·</span>
-                  <span>{m.min} мин</span>
-                  <span>·</span>
-                  {m.a.slice(0, 6).map((hid, j) => (
-                    <HeroIcon key={`a${j}`} hero={heroById.get(hid)} size={22} rounded={5} />
-                  ))}
-                  <Swords className="mx-1 h-3 w-3 text-[var(--accent)]" aria-hidden />
-                  {m.b.slice(0, 6).map((hid, j) => (
-                    <HeroIcon key={`b${j}`} hero={heroById.get(hid)} size={22} rounded={5} />
-                  ))}
-                </span>
-              ))}
-            </div>
+        <section className="my-10">
+          <SectionHeader kicker="Автоматизация" title="Портал живёт сам" lead="Данные игры и новости синхронизируются по расписанию. История и источники доступны в соответствующих разделах." />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[{ icon: RefreshCw, t: "Обновления данных", d: "Онлайн, патчи, герои, предметы и статистика матчей." }, { icon: Zap, t: "Автоматический сбор", d: "Задачи обновления работают по расписанию." }, { icon: Trophy, t: "5 регионов рейтинга", d: "Европа, обе Америки, Азия и Океания." }, { icon: Swords, t: "Статистика матчей", d: "Метрики героев и выборки реальных матчей с числом наблюдений." }].map(({icon: Icon,t,d}) => <div className="card-dl p-4" key={t}><Icon size={20} className="text-[var(--accent)]" aria-hidden /><h3 className="mt-2 text-sm font-bold">{t}</h3><p className="mt-1 text-xs leading-relaxed text-[var(--muted2)]">{d}</p></div>)}
           </div>
-        ) : null}
-
-        {/* ---- разделы ---- */}
-        <div className="mt-12">
-          <SectionHeader
-            kicker="Навигация"
-            title="Что внутри портала"
-            lead="Разделы портала и шесть уникальных инструментов — всё на автоматически синхронизируемых данных."
-          />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              { tab: "heroes" as TabKey, icon: Users, cls: "card-spirit", color: "var(--spirit)", t: "Герои", d: `${state ? fmtInt(state.counts.heroes) : "42"} героя: статы, роль, карточка и советы, винрейты, контрпики, топ-предметы и автобилды из матчей.` },
-              { tab: "items" as TabKey, icon: ShoppingBag, cls: "card-weapon", color: "var(--weapon)", t: "Предметы", d: "Магазин как в игре: тиры I–IV, категории Оружие / Спиритизм / Живучесть, цены и глобальный винрейт каждого предмета." },
-              { tab: "mods" as TabKey, icon: Blocks, cls: "card-spirit", color: "var(--spirit)", t: "Моды", d: "Весь каталог GameBanana: скины, интерфейс, звуки и геймплей с фильтрами по героям. Установка — через наш Deadlock Mod Manager в один клик." },
-              { tab: "leaderboard" as TabKey, icon: Trophy, cls: "card-gold", color: "var(--accent)", t: "Лидерборд", d: "Топ-игроки пяти регионов, поиск, подиум, топ героев в рейтинге. Обновляется каждые 30 минут." },
-              { tab: "esports" as TabKey, icon: Shield, cls: "card-danger", color: "var(--danger)", t: "Киберспорт", d: "Турниры, команды и расписание матчей: от студенческой лиги DCS до первого LAN — Guildlock Invitational." },
-              { tab: "guides" as TabKey, icon: BookOpen, cls: "card-vitality", color: "var(--vitality)", t: "Гайды", d: "Авто-гайды по каждому герою: способности с цифрами, сильные и слабые матчапы, билд по стадиям игры." },
-              { tab: "tools" as TabKey, icon: Wrench, cls: "card-gold", color: "var(--accent)", t: "Инструменты", d: "7 инструментов: сравнение героев, расчёт урона и билдов, контрпики, патчи, живые матчи, тест знаний и автоматизация." },
-            ].map(({ tab, icon: Icon, cls, color, t, d }) => (
-              <article key={t} className={`card-dl ${cls} cursor-pointer p-5`} onClick={() => onNavigate(tab)}>
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border" style={{ color, borderColor: color }}>
-                    <Icon className="h-4.5 w-4.5" style={{ width: 18, height: 18 }} aria-hidden />
-                  </span>
-                  <h3 className="font-display text-base font-bold">{t}</h3>
-                </div>
-                <p className="mt-2 min-h-[44px] text-sm text-[var(--muted2)]">{d}</p>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onNavigate(tab);
-                  }}
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent)] transition-transform hover:translate-x-0.5"
-                >
-                  Смотреть <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                </button>
-              </article>
-            ))}
-          </div>
-        </div>
-
-        {/* ---- мета + онлайн ---- */}
-        <div className="mt-12 grid gap-6 lg:grid-cols-2">
-          <div className="card-dl p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold uppercase tracking-widest text-[var(--accent)]">Топ меты · винрейт</h3>
-              <button type="button" onClick={() => onNavigate("meta")} className="inline-flex items-center gap-1 text-xs text-[var(--muted2)] transition-colors hover:text-[var(--ink)]">
-                Вся мета <ArrowRight className="h-3 w-3" aria-hidden />
-              </button>
-            </div>
-            {metaHeroList.length === 0 ? (
-              <p className="py-6 text-center text-sm text-[var(--muted2)]">Статистика загружается после первого цикла синхронизации</p>
-            ) : (
-              <div className="space-y-3">
-                {metaHeroList.map((m) => (
-                  <button key={m.heroId} type="button" onClick={() => onOpenHero(m.heroId)} className="group flex w-full items-center gap-3 text-left">
-                    <HeroIcon hero={m.hero} size={36} rounded={7} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-semibold group-hover:text-[var(--accent)]">{m.hero!.name}</span>
-                        <span className="text-sm font-bold" style={{ color: wrColor(m.winRate) }}>{m.winRate.toFixed(1)}%</span>
-                      </div>
-                      <WrBar wr={m.winRate} />
-                    </div>
-                    <span className="hidden w-16 text-right text-[11px] text-[var(--muted2)] sm:block">
-                      пик {m.pickRate.toFixed(1)}%
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="card-dl p-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold uppercase tracking-widest text-[var(--ok)]">
-                <span className="inline-flex items-center gap-2">
-                  <Radio className="h-4 w-4" aria-hidden /> Онлайн в Steam
-                </span>
-              </h3>
-              <span className="text-2xl font-display font-bold text-[var(--ink)]">{state ? fmtInt(state.online?.count ?? 0) : "…"}</span>
-            </div>
-
-            {/* диапазоны: сутки / неделя / месяц */}
-            <div className="mb-3 inline-flex rounded-full border border-[var(--line)] bg-[var(--panel2)] p-1">
-              {([
-                { k: "24h" as OnlineRange, l: "24 часа" },
-                { k: "7d" as OnlineRange, l: "7 дней" },
-                { k: "30d" as OnlineRange, l: "30 дней" },
-              ]).map(({ k, l }) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setRange(k)}
-                  className={`rounded-full px-3 py-1 text-xs transition-colors ${range === k ? "bg-[var(--accent)] font-semibold text-[#0D1110]" : "text-[var(--muted2)] hover:text-[var(--ink)]"}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-
-            {online.data.length > 1 ? (
-              <div className="h-44">
-                <OnlineChart data={online.data} peak={state?.online?.peak ?? null} />
-              </div>
-            ) : (
-              <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-[var(--line)] bg-[var(--panel2)] px-6 text-center">
-                <p className="text-xs text-[var(--muted2)]">
-                  Мониторинг пишет замер каждые 10 минут. Накоплено{" "}
-                  <b className="text-[var(--ink)]">{online.measured}</b>{" "}
-                  {online.measured === 1 ? "замер" : "замеров"} — через пару часов здесь будет суточная кривая,
-                  а неделя заполнится за 7 дней.
-                </p>
-              </div>
-            )}
-
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted2)]">
-              <span>
-                Источник: официальные страницы Valve — Steam Store Charts (живое «сейчас», поле nConcurrentInGame)
-                и ISteamChartsService (пик за 24 ч).
-              </span>
-              <span>Новый замер каждые 10 минут · история хранится 7 дней · {range === "24h" ? "на графике: каждый замер" : range === "7d" ? "на графике: среднее за час" : "на графике: среднее за 3 часа"}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* ---- чем портал лучше ---- */}
-        <div className="mt-12 mb-16">
-          <SectionHeader
-            kicker="Автоматизация"
-            title="Портал живёт сам"
-            lead="Никаких ручных обновлений: планировщик сервера тянет данные из открытых API по расписанию и складывает в базу."
-          />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { icon: RefreshCw, t: "9 задач синхронизации", d: "Онлайн, лидерборды, патчи, винрейты, контрпики, билды, ранги, каталог, киберспорт." },
-              { icon: Zap, t: "Расписание без человека", d: "От 10 минут (онлайн Steam) до суток (каталог). Логи и статусы каждой задачи — в центре автоматизации." },
-              { icon: Trophy, t: "5 регионов лидербордов", d: "Европа, Сев. и Юж. Америка, Азия, Океания — 900+ игроков с топ-героями каждого." },
-              { icon: Swords, t: "Живая картина матча", d: `${state ? fmtInt(state.counts.activeMatches) : "150"}+ активных матчей в тикере с составами команд.` },
-            ].map(({ icon: Icon, t, d }) => (
-              <div key={t} className="card-dl p-4">
-                <Icon className="h-5 w-5 text-[var(--accent)]" aria-hidden />
-                <div className="mt-2 font-display text-sm font-bold">{t}</div>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--muted2)]">{d}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-6 flex justify-center">
-            <FreshChip at={state ? Object.values(state.sync).find(Boolean)?.at ?? null : null} prefix="Последний цикл данных" />
-          </div>
-        </div>
+          <div className="mt-5 flex justify-center"><span className="rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-xs text-[var(--muted2)]">Последний цикл данных: {measurementLabel(syncAt)}</span></div>
+        </section>
       </div>
     </section>
   );
 }
 
-export function heroTypeLabel(t: string) {
-  return HERO_TYPE_RU[t]?.label ?? "Герой";
-}
+export function heroTypeLabel(t: string) { return HERO_TYPE_RU[t]?.label ?? "Герой"; }

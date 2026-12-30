@@ -1,3 +1,4 @@
+import { isBalancePatch } from "@/lib/patch-kind.mjs";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { cacheGet, cacheSet } from "@/lib/cache";
@@ -45,7 +46,7 @@ export async function GET() {
   // первый запрос к state поднимает планировщик — guard внутри не даст дубля
   startScheduler();
 
-  const [heroCount, itemCount, patchCount, lbCount, tournamentCount, online, history, latest, topMeta, lastSyncs, active] =
+  const [heroCount, itemCount, patchCount, lbCount, tournamentCount, online, history, patchHeaders, topMeta, lastSyncs, active] =
     await Promise.all([
       db.hero.count({ where: { playerSelectable: true, disabled: false } }),
       db.item.count({ where: { shopable: true } }),
@@ -55,12 +56,14 @@ export async function GET() {
       db.onlinePoint.findFirst({ orderBy: { at: "desc" } }),
       // 30 дней × 144 замера/день = 4320 — отдаём всё накопленное за месяц
       db.onlinePoint.findMany({ orderBy: { at: "asc" }, take: 4400 }),
-      db.patch.findFirst({ orderBy: { pubDate: "desc" }, select: { id: true, title: true, titleRu: true, pubDate: true, source: true, isPatch: true } }),
+      db.patch.findMany({ orderBy: { pubDate: "desc" }, select: { id: true, title: true, titleRu: true, pubDate: true, source: true, isPatch: true } }),
       db.heroStat.findMany({ orderBy: { winRate: "desc" }, take: 8, select: { heroId: true, winRate: true, pickRate: true, matches: true } }),
       db.syncState.findMany(),
       getActiveMatches(),
     ]);
 
+  const latest = patchHeaders[0];
+  const balance = patchHeaders.find(isBalancePatch);
   const syncMap: Record<string, unknown> = {};
   for (const s of lastSyncs) {
     if (s.key.startsWith("last_")) {
@@ -95,6 +98,7 @@ export async function GET() {
     onlineHistory: history.map((p) => ({ count: p.count, at: p.at })),
     // в баннере на главной показываем официальное русское название, если оно есть
     latestPatch: latest ? { ...latest, title: latest.titleRu || latest.title } : null,
+    latestBalancePatch: balance ? { ...balance, title: balance.titleRu || balance.title, isPatch: true } : null,
     topMeta,
     sync: syncMap,
     activeMatches: active.matches,

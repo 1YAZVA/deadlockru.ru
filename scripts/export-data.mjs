@@ -1,3 +1,4 @@
+import { isBalancePatch } from "../src/lib/patch-kind.mjs";
 /**
  * Экспорт статических данных для GitHub Pages-версии сайта.
  *
@@ -15,6 +16,7 @@
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 process.env.DATABASE_URL ??= "file:" + path.resolve("db/custom.db");
@@ -419,22 +421,25 @@ async function syncMap() {
 }
 
 async function genState(active) {
-  const [heroCount, itemCount, patchCount, lbCount, tournamentCount, snap, latest, topMeta, sync] = await Promise.all([
+  const [heroCount, itemCount, patchCount, lbCount, tournamentCount, snap, patchHeaders, topMeta, sync] = await Promise.all([
     db.hero.count({ where: { playerSelectable: true, disabled: false } }),
     db.item.count({ where: { shopable: true } }),
     db.patch.count(),
     db.leaderboardEntry.count(),
     db.tournament.count(),
     onlineSnapshot(4400),
-    db.patch.findFirst({ orderBy: { pubDate: "desc" }, select: { id: true, title: true, titleRu: true, pubDate: true, source: true, isPatch: true } }),
+    db.patch.findMany({ orderBy: { pubDate: "desc" }, select: { id: true, title: true, titleRu: true, pubDate: true, source: true, isPatch: true } }),
     db.heroStat.findMany({ orderBy: { winRate: "desc" }, take: 8, select: { heroId: true, winRate: true, pickRate: true, matches: true } }),
     syncMap(),
   ]);
+  const latest = patchHeaders[0];
+  const balance = patchHeaders.find(isBalancePatch);
   return {
     counts: { heroes: heroCount, items: itemCount, patches: patchCount, leaderboardPlayers: lbCount, tournaments: tournamentCount, activeMatches: active.count },
     online: snap.onlineOut,
     onlineHistory: snap.history,
     latestPatch: latest ? { ...latest, title: latest.titleRu || latest.title } : null,
+    latestBalancePatch: balance ? { ...balance, title: balance.titleRu || balance.title, isPatch: true } : null,
     topMeta,
     sync,
     activeMatches: active.matches,
@@ -828,6 +833,9 @@ async function main() {
   } else {
     console.log("4) зеркалирование пропущено (MIRROR=0)");
   }
+
+  // Индекс строится из окончательных JSON, с теми же слагами, что и страницы.
+  execFileSync(process.execPath, ["--import", "tsx", "scripts/generate-site-search.ts"], { stdio: "inherit" });
 
   await db.$disconnect();
   console.log("готово.");

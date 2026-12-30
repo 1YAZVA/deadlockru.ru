@@ -149,7 +149,7 @@ export function SiteFooter({ lastSyncAt }: { lastSyncAt: string | null }) {
           <button type="button" onClick={() => window.dispatchEvent(new Event(COOKIE_SETTINGS_EVENT))} className="w-fit text-left underline decoration-[var(--line)] underline-offset-4 transition-colors hover:text-[var(--ink)]">Настройки cookies</button>
           <span className="text-xs">
             {lastSyncAt
-              ? `Последняя синхронизация данных: ${new Date(lastSyncAt).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+              ? `Последняя синхронизация данных: ${new Date(lastSyncAt).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`
               : "Данные синхронизируются автоматически"}
           </span>
         </nav>

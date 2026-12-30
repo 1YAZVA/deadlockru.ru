@@ -26,9 +26,17 @@ const TYPE_RU: Record<string, string> = {
 
 export default function HeroesIndexPage() {
   const heroes = [...getHeroes()].sort((a, b) => a.name.localeCompare(b.name));
+  const url = "https://deadlockru.ru/heroes/";
+  const breadcrumbLd = {
+    "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Главная", item: "https://deadlockru.ru/" },
+      { "@type": "ListItem", position: 2, name: "Герои", item: url },
+    ],
+  };
 
   return (
     <PageShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
       <div className="container-dl py-8">
         <Breadcrumbs items={[{ href: "/", label: "Главная" }, { label: "Герои" }]} />
 
@@ -36,36 +44,40 @@ export default function HeroesIndexPage() {
           Герои Deadlock — все {heroes.length} персонажей
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[var(--muted2)]">
-          Полный каталог героев Deadlock: роль в команде, тип, сложность освоения и винрейт по реальным
-          матчам за последние 30 дней. На странице каждого героя — описание, лор, базовые характеристики,
-          теги и ссылки на смежные разделы портала.
+          Полный каталог героев Deadlock на русском: тип, сложность освоения и винрейт по реальным
+          матчам за последние 30 дней. Открывайте карточки персонажей, чтобы узнать способности,
+          базовые характеристики, популярные предметы и историю.
         </p>
 
         {heroes.length === 0 ? (
           <p className="mt-8 text-sm text-[var(--muted2)]">Данные героев ещё не сгенерированы.</p>
         ) : (
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {heroes.map((h) => (
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:mt-8 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
+            {heroes.map((h, index) => (
               <Link
                 key={h.id}
+                prefetch={false}
                 href={`/heroes/${heroSlug(h)}/`}
                 className="group card-dl block overflow-hidden transition-transform hover:-translate-y-0.5"
                 style={{ borderTop: `2px solid ${h.colorHex}` }}
               >
-                <div className="relative aspect-[280/380] overflow-hidden bg-[#121614]">
+                <picture className="flex aspect-square max-h-[124px] items-center justify-center overflow-hidden bg-[#121614] sm:aspect-[280/380] sm:max-h-none">
+                  <source media="(min-width: 640px)" srcSet={h.iconCard || h.iconSmall} width={280} height={380} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={h.iconCard}
+                    src={h.iconSmall || h.iconCard}
                     alt={`${h.name} — герой Deadlock`}
-                    loading="lazy"
+                    width={128}
+                    height={128}
+                    loading={index < 2 ? "eager" : "lazy"}
                     decoding="async"
-                    className="h-full w-full object-cover object-top transition-transform group-hover:scale-[1.02]"
+                    className="h-full w-full object-contain sm:object-cover sm:object-top transition-transform group-hover:scale-[1.02]"
                   />
-                </div>
-                <div className="p-3">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate font-display text-sm font-bold group-hover:text-[var(--accent)]">{h.name}</span>
-                    {h.nameRu ? <span className="shrink-0 text-[10px] text-[var(--muted2)]">{h.nameRu}</span> : null}
+                </picture>
+                <div className="p-2 sm:p-3">
+                  <div className="min-w-0">
+                    <span className="block break-words font-display text-[13px] font-bold group-hover:text-[var(--accent)] sm:text-sm">{h.name}</span>
+                    {h.nameRu ? <span className="mt-1 block break-words text-xs text-[var(--muted2)]">{h.nameRu}</span> : null}
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <Pill color={h.colorHex}>{TYPE_RU[h.heroType] ?? h.heroType}</Pill>
@@ -77,13 +89,11 @@ export default function HeroesIndexPage() {
           </div>
         )}
 
-        <p className="mt-10 text-xs text-[var(--muted2)]">
-          Нужна статистика игрока или мета-аналитика?{" "}
-          <Link href="/" className="text-[var(--accent)] hover:text-[var(--ink)]">
-            Вернуться на портал Deadlock//RU
-          </Link>
-          .
-        </p>
+        <nav className="mt-8 grid gap-2 text-sm sm:grid-cols-3" aria-label="Полезные разделы">
+          <Link href="/meta/" className="card-dl p-4 font-semibold hover:border-[var(--accent)]">Мета и тир-листы →</Link>
+          <Link href="/counterpicks/" className="card-dl p-4 font-semibold hover:border-[var(--accent)]">Контрпики →</Link>
+          <Link href="/player-analysis/" className="card-dl p-4 font-semibold hover:border-[var(--accent)]">Статистика игрока →</Link>
+        </nav>
       </div>
     </PageShell>
   );

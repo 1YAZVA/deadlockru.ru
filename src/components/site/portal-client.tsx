@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { HeroRow, ItemRow, MetaResponse, StateData } from "@/lib/site";
-import { apiGet } from "@/lib/site";
+import { apiGet, STATIC_MODE } from "@/lib/site";
 import { fetchLiveOnline, type LiveOnline } from "@/lib/live-online";
 import { SiteHeader, type TabKey } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
@@ -51,6 +51,7 @@ export default function PortalClient({ initial, route }: { initial: PortalSnapsh
   const tabRef = useRef<TabKey>(initialTab);
   const [state, setState] = useState<StateData | null>(initial.state);
   const [heroes, setHeroes] = useState<HeroRow[]>(initial.heroes);
+  const [heroesComplete, setHeroesComplete] = useState(!initial.compactHeroes);
   const [items, setItems] = useState<ItemRow[]>(initial.items);
   const [meta, setMeta] = useState<MetaResponse | null>(initial.meta);
   const [loading, setLoading] = useState(!initial.state || initial.heroes.length === 0);
@@ -100,12 +101,15 @@ export default function PortalClient({ initial, route }: { initial: PortalSnapsh
 
     (async () => {
       try {
-        const [s, h] = await Promise.all([apiGet<StateData>("/api/state"), apiGet<{ heroes: HeroRow[] }>("/api/heroes")]);
+        // Статическая страница уже содержит снимок той же сборки. Не скачиваем
+        // его повторно при гидратации; на сервере оставляем обновление данных.
+        const [s, h] = await Promise.all([
+          STATIC_MODE && initial.state ? Promise.resolve(initial.state) : apiGet<StateData>("/api/state"),
+          STATIC_MODE && initial.heroes.length ? Promise.resolve({ heroes: initial.heroes }) : apiGet<{ heroes: HeroRow[] }>("/api/heroes"),
+        ]);
         setState(s);
         setHeroes(h.heroes);
-        // предметы и мета — параллельно, не блокируем главную
-        apiGet<{ items: ItemRow[] }>("/api/items").then((d) => setItems(d.items)).catch(() => {});
-        apiGet<MetaResponse>("/api/meta").then(setMeta).catch(() => {});
+        if (!STATIC_MODE || !initial.heroes.length) setHeroesComplete(true);
       } catch (e) {
         if (!initial.state || !initial.heroes.length) setError(e instanceof Error ? e.message : "Не удалось загрузить данные");
       } finally {
@@ -118,6 +122,42 @@ export default function PortalClient({ initial, route }: { initial: PortalSnapsh
       window.removeEventListener("popstate", onPop);
     };
   }, []);
+
+  // При старой hash-ссылке на инструмент берём полный набор уровней.
+  useEffect(() => {
+    if (tab === "home" || heroesComplete) return;
+    let alive = true;
+    apiGet<{ heroes: HeroRow[] }>("/api/heroes").then((d) => {
+      if (alive && d.heroes.length) {
+        setHeroes(d.heroes);
+        setHeroesComplete(true);
+      }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [tab, heroesComplete]);
+
+  // Большой каталог нужен только магазину, инструментам и карточке героя.
+  // На главной рулетка подгружает свои данные отдельно. Снимки из HTML не
+  // дублируем запросом, но старые hash-ссылки тоже продолжают работать.
+  const needItems = tab === "items" || tab === "tools" || heroDialog != null;
+  useEffect(() => {
+    if (!needItems || (STATIC_MODE && initial.items.length > 0) || items.length > 0) return;
+    let alive = true;
+    apiGet<{ items: ItemRow[] }>("/api/items").then((d) => {
+      if (alive) setItems(d.items);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [needItems, initial.items.length, items.length]);
+
+  const needMeta = tab === "home" || tab === "meta" || tab === "tools";
+  useEffect(() => {
+    if (!needMeta || meta) return;
+    let alive = true;
+    apiGet<MetaResponse>("/api/meta").then((d) => {
+      if (alive) setMeta(d);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [needMeta, meta]);
 
   // лёгкий поллинг состояния (онлайн, счётчики, свежий патч)
   useEffect(() => {

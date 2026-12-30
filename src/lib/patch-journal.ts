@@ -1,5 +1,6 @@
 import type { Hero, Item, Patch } from "./pages-data";
 import { heroSlug, itemSlug } from "./slugs";
+import { isBalancePatch } from "./patch-kind.mjs";
 
 export type JournalCategory = "general" | "heroes" | "items";
 export type ChangeTone = "buff" | "nerf" | "fix" | "neutral";
@@ -44,10 +45,7 @@ export function changeTone(text: string): ChangeTone {
   return "neutral";
 }
 
-export function isBalancePatch(patch: Patch): boolean {
-  return patch.isPatch || /исправления (?:от|режима)|\b(?:hotfix|patch notes|gameplay update)\b/i.test(patch.titleRu || "") ||
-    /\b(?:hotfix|patch notes|gameplay update|minor update)\b/i.test(patch.title);
-}
+export { isBalancePatch } from "./patch-kind.mjs";
 
 export function buildJournal(patch: Patch, heroes: Hero[], items: Item[]): Journal {
   const html = patch.contentRu || patch.content || "";

@@ -70,6 +70,7 @@ export default function ItemsIndexPage() {
                     {list.map((i) => (
                       <Link
                         key={i.id}
+                        prefetch={false}
                         href={`/items/${itemSlug(i)}/`}
                         className="group card-dl flex items-center gap-3 p-2.5 transition-colors hover:border-[var(--accent)]"
                       >
@@ -80,14 +81,15 @@ export default function ItemsIndexPage() {
                           width={40}
                           height={40}
                           loading="lazy"
+                          decoding="async"
                           className="h-10 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold group-hover:text-[var(--accent)]">
+                          <span className="block break-words text-sm font-semibold group-hover:text-[var(--accent)]">
                             {displayItemName(i)}
-                            {displayItemRussianName(i) ? <span className="ml-1.5 text-[11px] font-normal text-[var(--muted2)]">{displayItemRussianName(i)}</span> : null}
+                            {displayItemRussianName(i) ? <span className="mt-0.5 block text-xs font-normal text-[var(--muted2)]">{displayItemRussianName(i)}</span> : null}
                           </span>
-                          <span className="mt-0.5 flex items-center justify-between gap-2 text-[11px]">
+                          <span className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span className="text-[var(--accent)]">
                               T{ROMAN[i.tier - 1] ?? i.tier} · {broker ? "подарок" : i.cost ? `${i.cost.toLocaleString("ru-RU")} душ` : "бесплатно"}
                             </span>

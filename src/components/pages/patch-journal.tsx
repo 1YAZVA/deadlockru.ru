@@ -39,7 +39,7 @@ export function PatchBreakdown({ journal }: { journal: Journal }) {
           <div className="flex items-center gap-3 border-b border-[var(--line)] bg-[var(--panel)] p-4">
             {group.entity?.image ? <img src={group.entity.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-contain"/> : <Icon className="h-6 w-6 shrink-0 text-[var(--muted2)]" aria-hidden/>}
             <div className="min-w-0 flex-1">
-              {group.entity ? <Link href={group.entity.href} className="font-display text-base font-bold break-words hover:text-[var(--accent)]">{group.label} ↗</Link> : <h3 className="font-display text-base font-bold break-words">{group.label}</h3>}
+              {group.entity ? <Link prefetch={false} href={group.entity.href} className="font-display text-base font-bold break-words hover:text-[var(--accent)]">{group.label} ↗</Link> : <h3 className="font-display text-base font-bold break-words">{group.label}</h3>}
               <p className="text-xs text-[var(--muted2)]">Изменений: {group.changes.length}</p>
             </div>
           </div>

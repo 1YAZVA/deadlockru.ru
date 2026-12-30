@@ -19,6 +19,7 @@ export type HeroStat = {
   kills: number;
   deaths: number;
   assists: number;
+  updatedAt?: string;
 } | null;
 
 export type Hero = {
@@ -38,6 +39,31 @@ export type Hero = {
   iconSmall: string;
   startingStats: Record<string, number>;
   stat: HeroStat;
+};
+
+export type HeroAbility = {
+  id?: string;
+  name: string;
+  nameRu?: string;
+  className: string;
+  description: string;
+  descriptionRu?: string;
+  image: string;
+  abilityType: string;
+};
+
+export type HeroItemPick = {
+  itemId: string;
+  matches: number;
+  winRate: number;
+};
+
+export type HeroDetail = {
+  extra: {
+    abilities?: HeroAbility[];
+    topItems?: HeroItemPick[];
+    updatedAt?: string;
+  } | null;
 };
 
 export type ItemStat = { winRate: number; matches: number; players: number; buyTimeRel: number } | null;
@@ -95,6 +121,12 @@ export function getHeroes(): Hero[] {
   const data = readJson<{ heroes: Hero[] }>("heroes.json");
   heroesCache = (data?.heroes ?? []).filter((h) => h && h.id != null);
   return heroesCache;
+}
+
+/** Existing per-hero export, read only on the server when building a hero page. */
+export function getHeroDetail(id: number): HeroDetail | null {
+  if (!Number.isSafeInteger(id) || id < 0) return null;
+  return readJson<HeroDetail>(`hero/${id}.json`);
 }
 
 export function getItems(): Item[] {

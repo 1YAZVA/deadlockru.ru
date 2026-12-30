@@ -50,11 +50,15 @@ export type HeroExtraData = {
 
 export type ItemPick = { itemId: string; matches: number; winRate: number; buyTimeRel: number };
 
+export type PatchHeadline = { id: string; title: string; pubDate: string; source: string; isPatch: boolean };
+
 export type StateData = {
   counts: { heroes: number; items: number; patches: number; leaderboardPlayers: number; tournaments: number; activeMatches: number };
   online: { count: number; at: string; peak?: number | null } | null;
   onlineHistory: { count: number; at: string }[];
-  latestPatch: { id: string; title: string; pubDate: string; source: string; isPatch: boolean } | null;
+  latestPatch: PatchHeadline | null;
+  /** Новейший балансный патч — в отличие от общего свежего материала. */
+  latestBalancePatch?: PatchHeadline | null;
   topMeta: { heroId: number; winRate: number; pickRate: number; matches: number }[];
   sync: Record<string, { status: string; records: number; message: string; durationMs: number; at: string } | null>;
   activeMatches: { id: number; min: number; a: number[]; b: number[] }[];

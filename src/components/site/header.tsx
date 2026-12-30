@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { portalHref } from "@/lib/portal-seo";
 import { ChevronDown, Menu, X } from "lucide-react";
+import { SiteSearch } from "@/components/site/site-search";
 
 export type TabKey =
   | "home" | "news" | "heroes" | "meta" | "items" | "mods" | "leaderboard"
@@ -69,8 +70,8 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[rgba(13,17,16,0.9)] backdrop-blur-md">
-      <div className="container-dl flex h-14 items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="container-dl flex h-14 items-center justify-between gap-2 md:gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           <a
             href="/"
             onClick={(e) => {
@@ -95,7 +96,7 @@ export function SiteHeader({
           </span>
         </div>
 
-        <nav className="ml-auto hidden items-center gap-6 text-sm text-[var(--muted2)] md:flex" aria-label="Основная навигация">
+        <nav className="ml-auto hidden items-center gap-3 text-sm lg:gap-6 text-[var(--muted2)] md:flex" aria-label="Основная навигация">
           <a
             {...tabLink("home")}
             className={`transition-colors hover:text-[var(--ink)] ${active === "home" ? "text-[var(--ink)]" : ""}`}
@@ -108,6 +109,12 @@ export function SiteHeader({
           >
             Новости
           </a>
+          <div className="hidden items-center gap-4 xl:flex" aria-label="Популярные разделы">
+            <a href="/heroes/" className="whitespace-nowrap transition-colors hover:text-[var(--ink)]">Герои</a>
+            <a {...tabLink("items")} className={`whitespace-nowrap transition-colors hover:text-[var(--ink)] ${active === "items" ? "text-[var(--ink)]" : ""}`}>Предметы</a>
+            <a {...tabLink("meta")} className={`whitespace-nowrap transition-colors hover:text-[var(--ink)] ${active === "meta" ? "text-[var(--ink)]" : ""}`}>Мета</a>
+            <a href="/patches/" className="whitespace-nowrap transition-colors hover:text-[var(--ink)]">Патчи</a>
+          </div>
           <span
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-[13px] text-[var(--muted2)]"
             title={onlineTitle}
@@ -152,17 +159,20 @@ export function SiteHeader({
           </div>
         </nav>
 
+        <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
+          <SiteSearch />
         {/* мобильная кнопка */}
         <button
           type="button"
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1.5 text-[13px] md:hidden"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--panel)] px-2.5 text-[13px] md:hidden"
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
-          aria-label="Открыть меню"
+          aria-label={mobileOpen ? "Закрыть меню" : "Открыть меню"}
         >
           {mobileOpen ? <X className="h-4 w-4" aria-hidden /> : <Menu className="h-4 w-4" aria-hidden />}
-          Меню
+          <span className="hidden min-[380px]:inline">Меню</span>
         </button>
+        </div>
       </div>
 
       <div className={`${mobileOpen ? "fade-in" : "hidden"} border-t border-[var(--line)] bg-[var(--panel2)] md:hidden`}>

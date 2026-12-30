@@ -16,10 +16,10 @@ function fmtDate(iso: string) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso.slice(0,10) : d.toLocaleDateString("ru-RU", { day:"numeric", month:"long", year:"numeric" });
 }
-function PatchCard({ p, featured = false }: {p: Patch; featured?: boolean}) {
+function PatchCard({ p, featured = false, archived = false }: {p: Patch; featured?: boolean; archived?: boolean}) {
   const journal = buildJournal(p,getHeroes(),getItems());
   const balance = isBalancePatch(p);
-  return <Link href={"/patches/"+patchSlug(p)+"/"} className={"group card-dl flex min-w-0 flex-col overflow-hidden transition-colors hover:border-[var(--accent)] " + (featured ? "border-[var(--accent)]" : "")}>
+  return <Link prefetch={archived ? false : undefined} href={"/patches/"+patchSlug(p)+"/"} className={"group card-dl flex min-w-0 flex-col overflow-hidden transition-colors hover:border-[var(--accent)] " + (featured ? "border-[var(--accent)]" : "")}>
     <div className={"flex flex-1 flex-col gap-3 " + (featured ? "p-5 md:p-7" : "p-4")}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted2)]">
         <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5"/> <time dateTime={p.pubDate}>{fmtDate(p.pubDate)}</time></span>
@@ -60,7 +60,7 @@ export default function PatchesIndexPage() {
       {recentNews && <section className="mb-8"><h2 className="mb-3 flex items-center gap-2 font-display text-xl font-bold"><Newspaper className="h-5 w-5 text-[var(--accent)]"/>Последнее событие</h2><PatchCard p={recentNews}/></section>}
       <section id="archive" className="scroll-mt-24">
         <h2 className="mb-4 font-display text-xl font-bold">Архив патчей и событий</h2>
-        {!patches.length ? <p className="text-sm text-[var(--muted2)]">Патчи ещё не загружены.</p> : <div className="grid gap-3 md:grid-cols-2">{archive.map(p=><PatchCard key={p.id} p={p}/>)}</div>}
+        {!patches.length ? <p className="text-sm text-[var(--muted2)]">Патчи ещё не загружены.</p> : <div className="grid gap-3 md:grid-cols-2">{archive.map(p=><PatchCard key={p.id} p={p} archived/>)}</div>}
       </section>
       <p className="mt-8 text-sm text-[var(--muted2)]"><Link className="text-[var(--accent)] hover:underline" href="/meta/">Мета героев</Link> · <Link className="text-[var(--accent)] hover:underline" href="/items/">Каталог предметов</Link></p>
     </div>

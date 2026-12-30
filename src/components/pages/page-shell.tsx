@@ -6,6 +6,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/site/footer";
+import { SiteSearch } from "@/components/site/site-search";
 
 const NAV = [
   { href: "/heroes/", label: "Герои" },
@@ -19,8 +20,8 @@ export function PageShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[rgba(13,17,16,0.9)] backdrop-blur-md">
-        <div className="container-dl flex h-14 items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+        <div className="container-dl flex h-14 items-center justify-between gap-2 md:gap-3">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href="/"
               className="whitespace-nowrap font-display text-[15px] font-bold uppercase tracking-[0.14em]"
@@ -39,7 +40,7 @@ export function PageShell({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          <nav className="hidden items-center gap-5 text-sm text-[var(--muted2)] md:flex" aria-label="Разделы">
+          <nav className="ml-auto hidden items-center gap-2 text-sm text-[var(--muted2)] md:flex lg:gap-3 xl:gap-5" aria-label="Разделы">
             {NAV.map((n) => (
               <Link key={n.href} href={n.href} className="transition-colors hover:text-[var(--ink)]">
                 {n.label}
@@ -53,9 +54,12 @@ export function PageShell({ children }: { children: ReactNode }) {
             </Link>
           </nav>
 
-          <Link href="/" className="text-sm text-[var(--accent)] md:hidden">
-            На портал
-          </Link>
+          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
+            <SiteSearch />
+            <Link href="/" className="hidden whitespace-nowrap text-sm text-[var(--accent)] min-[380px]:inline md:hidden">
+              На портал
+            </Link>
+          </div>
         </div>
       </header>
 
