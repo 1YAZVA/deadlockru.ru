@@ -1,6 +1,9 @@
 name: Обновление онлайна Deadlock (data/live.json)
 
 on:
+  push:
+    branches: [main]
+    paths: ["scripts/update_live.py", ".github/workflows/update-live.yml"]
   schedule:
     - cron: "*/5 * * * *" # каждые 5 минут; GitHub может сдвигать запуск на несколько минут — это нормально
   workflow_dispatch: {} # кнопка «Run workflow» для ручного запуска и проверки
@@ -30,5 +33,9 @@ jobs:
             echo "Данные не изменились — коммит не нужен"
           else
             git commit -m "Обновление онлайна Deadlock [skip ci]"
-            git push
+            for i in 1 2 3; do
+              git push && exit 0
+              git pull --rebase origin main || exit 1
+            done
+            exit 1
           fi

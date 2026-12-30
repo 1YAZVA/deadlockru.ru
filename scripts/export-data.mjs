@@ -112,10 +112,10 @@ async function getActiveMatches(limit) {
       a: m.players.filter((p) => p.team === 0).map((p) => p.hero_id),
       b: m.players.filter((p) => p.team === 1).map((p) => p.hero_id),
     }));
-    return { count: raw.length, matches };
+    return { count: raw.length, matches, at: new Date().toISOString() };
   } catch (e) {
     console.warn(`  ! активные матчи недоступны: ${e.message}`);
-    return { count: 0, matches: [] };
+    return { count: 0, matches: [], at: null };
   }
 }
 
@@ -443,6 +443,7 @@ async function genState(active) {
     topMeta,
     sync,
     activeMatches: active.matches,
+    activeMatchesAt: active.at,
   };
 }
 
@@ -820,7 +821,7 @@ async function main() {
   console.log("2) активные матчи…");
   const active = await getActiveMatches(60);
   await writeJson("live.json", await genLive(active));
-  await writeJson("state.json", await genState({ count: active.count, matches: active.matches.slice(0, 40) }));
+  await writeJson("state.json", await genState({ count: active.count, matches: active.matches.slice(0, 40), at: active.at }));
 
   console.log("3) лидерборд (6 регионов, с аватарками)…");
   for (const r of LB_REGIONS) {

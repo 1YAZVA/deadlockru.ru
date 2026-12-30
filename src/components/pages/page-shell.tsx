@@ -6,62 +6,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/site/footer";
-import { SiteSearch } from "@/components/site/site-search";
+import { StaticPageHeader } from "@/components/site/header";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type { LiveOnline } from "@/lib/live-online";
 
-const NAV = [
-  { href: "/heroes/", label: "Герои" },
-  { href: "/items/", label: "Предметы" },
-  { href: "/patches/", label: "Патчи" },
-  { href: "/meta/", label: "Мета" },
-  { href: "/leaderboard/", label: "Лидерборд" },
-];
+function getInitialOnline(): LiveOnline | null {
+  try {
+    const data = JSON.parse(readFileSync(path.join(process.cwd(), "public", "api", "state.json"), "utf8"));
+    return data.online && Number.isFinite(data.online.count) && Number.isFinite(Date.parse(data.online.at)) ? data.online : null;
+  } catch { return null; }
+}
 
 export function PageShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[rgba(13,17,16,0.9)] backdrop-blur-md">
-        <div className="container-dl flex h-14 items-center justify-between gap-2 md:gap-3">
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href="/"
-              className="whitespace-nowrap font-display text-[15px] font-bold uppercase tracking-[0.14em]"
-              aria-label="Deadlock//RU — на главную"
-            >
-              Deadlock<span className="text-[var(--accent)]">{"//"}</span>RU
-            </Link>
-            {/* возрастная маркировка — ФЗ-436, на каждой странице */}
-            <span
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center bg-black text-[9px] font-bold leading-none text-white"
-              title="18+ — информация для совершеннолетних"
-              role="img"
-              aria-label="Возрастная категория 18+"
-            >
-              18+
-            </span>
-          </div>
-
-          <nav className="ml-auto hidden items-center gap-2 text-sm text-[var(--muted2)] md:flex lg:gap-3 xl:gap-5" aria-label="Разделы">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="transition-colors hover:text-[var(--ink)]">
-                {n.label}
-              </Link>
-            ))}
-            <Link
-              href="/"
-              className="rounded-full border border-[var(--line)] px-3.5 py-1.5 text-[13px] text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-            >
-              На портал
-            </Link>
-          </nav>
-
-          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
-            <SiteSearch />
-            <Link href="/" className="hidden whitespace-nowrap text-sm text-[var(--accent)] min-[380px]:inline md:hidden">
-              На портал
-            </Link>
-          </div>
-        </div>
-      </header>
+      <StaticPageHeader initialOnline={getInitialOnline()} />
 
       <main className="flex-1 pb-10">{children}</main>
 

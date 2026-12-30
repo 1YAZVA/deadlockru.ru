@@ -8,7 +8,7 @@ import { heroSlug } from "@/lib/slugs";
 import { HeroIcon, SafeImg, SectionHeader, TypeChip, WinRateBadge, WrBar, countLabel, DropdownSelect } from "./shared";
 
 type SortKey = "name" | "winRate" | "matches" | "pickRate";
-type TypeFilter = "all" | "mystic" | "marksman" | "brawler" | "assassin";
+type TypeFilter = "all" | "mystic" | "marksman" | "brawler" | "assassin" | "healer";
 
 const HERO_SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "name", label: "По имени" },
@@ -26,7 +26,7 @@ export function HeroesSection({ heroes, onOpenHero }: { heroes: HeroRow[]; onOpe
     let l = [...heroes];
     if (q.trim()) {
       const s = q.trim().toLowerCase();
-      l = l.filter((h) => h.name.toLowerCase().includes(s) || (h.tags ?? []).some((t) => t.toLowerCase().includes(s)));
+      l = l.filter((h) => h.name.toLowerCase().includes(s) || h.nameRu?.toLowerCase().includes(s) || (h.tags ?? []).some((t) => t.toLowerCase().includes(s)));
     }
     if (typeF !== "all") l = l.filter((h) => h.heroType === typeF);
     if (sort === "name") l.sort((a, b) => a.name.localeCompare(b.name));
@@ -60,13 +60,14 @@ export function HeroesSection({ heroes, onOpenHero }: { heroes: HeroRow[]; onOpe
             aria-label="Поиск героя"
           />
         </div>
-        <div className="inline-flex rounded-full border border-[var(--line)] bg-[var(--panel)] p-1">
+        <div className="inline-flex max-w-full flex-wrap rounded-xl border border-[var(--line)] bg-[var(--panel)] p-1">
           {([
             { k: "all", label: "Все" },
             { k: "mystic", label: HERO_TYPE_RU.mystic.label },
             { k: "marksman", label: HERO_TYPE_RU.marksman.label },
             { k: "brawler", label: HERO_TYPE_RU.brawler.label },
             { k: "assassin", label: HERO_TYPE_RU.assassin.label },
+            { k: "healer", label: HERO_TYPE_RU.healer.label },
           ] as { k: TypeFilter; label: string }[]).map(({ k, label }) => (
             <button
               key={k}

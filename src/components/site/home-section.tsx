@@ -83,7 +83,10 @@ function Rankings({ list, by, title }: { list: HeroRanking[]; by: "winRate" | "p
         <ol className="space-y-1">
           {list.map((m, i) => <li key={m.hero.id}>
             <a href={`/heroes/${heroSlug(m.hero)}/`} className="group flex min-h-[56px] min-w-0 items-center gap-2 rounded-lg px-1 py-1.5 transition-colors hover:bg-[var(--accent-hover)] sm:gap-3 sm:px-2">
-              <span className="w-4 shrink-0 text-xs tabular-nums text-[var(--muted2)]">{i + 1}</span>
+              <span aria-label={`Место ${i + 1}`}
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border font-display text-sm font-bold tabular-nums sm:h-9 sm:w-9 sm:text-base ${i === 0 ? "border-[#c8a96a88] bg-[#c8a96a22] text-[#e2c48a]" : i === 1 ? "border-[#aab8c488] bg-[#aab8c41a] text-[#c8d3dd]" : i === 2 ? "border-[#bd875788] bg-[#bd87571a] text-[#d9a871]" : "border-[var(--line)] bg-[var(--panel2)] text-[var(--muted2)]"}`}>
+                {i + 1}
+              </span>
               <HeroIcon hero={m.hero} size={38} rounded={7} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold group-hover:text-[var(--accent)]">{m.hero.nameRu || m.hero.name}</span>
@@ -157,6 +160,10 @@ export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
   const [videoError, setVideoError] = useState(false);
   const manualVideo = useRef(false);
   const [range, setRange] = useState<OnlineRange>("24h");
+  const [now, setNow] = useState(0);
+  useEffect(() => { setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
+  const matchAt = Date.parse(state?.activeMatchesAt || "");
+  const freshMatches = now > 0 && Number.isFinite(matchAt) && now - matchAt >= -60_000 && now - matchAt <= 10 * 60_000;
 
   // Сначала готовая страница и постер, затем прежняя заставка на ПК.
   // Не тратим трафик на телефонах, медленном интернете и в режиме
@@ -232,11 +239,11 @@ export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
         <div className="hero-bg-dl absolute inset-0" aria-hidden />
         {/* Сначала постер; видео на ПК после готовности страницы. */}
         <div className="pointer-events-none absolute inset-0" aria-hidden>
-          <img src="/img/hero-poster.jpg" alt="" className="h-full w-full object-cover object-[center_30%] opacity-40" fetchPriority="high" />
+          <img src="/img/hero-poster.jpg" alt="" className={`h-full w-full object-cover object-[center_30%] ${video && videoReady ? "opacity-0" : "opacity-40"}`} fetchPriority="high" />
           {video && <video
             key={intro ? "intro" : "loop"}
             src={intro ? "/video/hero-intro.webm" : "/video/hero-loop.webm"}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${videoReady ? "opacity-50" : "opacity-0"}`}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${videoReady ? "opacity-100" : "opacity-0"}`}
             autoPlay muted loop={!intro} playsInline preload="auto"
             onPlaying={() => setVideoReady(true)}
             onEnded={() => { if (intro) { setVideoReady(false); setIntro(false); } }}
@@ -269,7 +276,7 @@ export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
           </div>
           <div className="grid grid-cols-2 gap-2 pb-5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
             <StatCard label="Онлайн Steam" live={Boolean(state?.online)} value={state?.online ? fmtInt(state.online.count) : "—"} sub={state?.online ? `${measurementLabel(state.online.at)}${state.online.peak ? ` · пик: ${fmtInt(state.online.peak)}` : ""}` : "нет свежего замера"} color="var(--ok)" />
-            <StatCard label="Матчей идёт" value={state?.counts.activeMatches ? fmtInt(state.counts.activeMatches) : "—"} sub="по последнему снимку" color="var(--danger)" />
+            <StatCard label={freshMatches ? "Матчей идёт" : "Матчи · снимок"} value={state?.counts.activeMatches ? fmtInt(state.counts.activeMatches) : "—"} sub={freshMatches ? "в активной выборке" : "по последнему снимку"} color="var(--danger)" />
             <StatCard label="Героев" value={state ? fmtInt(state.counts.heroes) : "—"} sub="каталог и статы" color="var(--spirit)" onClick={() => onNavigate("heroes")} />
             <StatCard label="Предметов" value={state ? fmtInt(state.counts.items) : "—"} sub="игровой магазин" color="var(--weapon)" onClick={() => onNavigate("items")} />
             <StatCard label="В рейтинге" value={state ? fmtInt(state.counts.leaderboardPlayers) : "—"} sub="5 регионов" color="var(--accent)" onClick={() => onNavigate("leaderboard")} />
@@ -307,10 +314,13 @@ export function HomeSection({ state, heroes, meta, onNavigate, onOpenHero }: {
         </section>
 
         {state && state.activeMatches.length > 0 && <section className="mt-8" aria-label="Активные матчи">
-          <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Swords size={19} className="text-[var(--accent)]" aria-hidden /> Активные матчи</h2><span className="text-xs text-[var(--muted2)]">Последний снимок</span></div>
+          <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Swords size={19} className="text-[var(--accent)]" aria-hidden /> Активные матчи</h2><span className="text-xs text-[var(--muted2)]">{freshMatches ? `Замер: ${measurementLabel(state.activeMatchesAt)}` : "Не подтверждено сейчас · последний снимок"}</span></div>
           <div className="flex min-w-0 gap-2 overflow-x-auto pb-2">
             {state.activeMatches.slice(0, 6).map(m => <div key={m.id} className="card-dl shrink-0 p-3">
-              <p className="mb-2 flex items-center gap-2 text-xs text-[var(--muted2)]">Матч #{m.id} · {m.min} мин</p>
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-[var(--muted2)]">
+                {freshMatches ? <span className="live-pill"><span aria-hidden className="h-2 w-2 rounded-full bg-[var(--danger)] motion-safe:animate-pulse" /> LIVE</span> : <span className="rounded-full border border-[var(--line)] px-2 py-0.5 text-[10px]">СНИМОК</span>}
+                <span>Матч #{m.id}</span><b className="text-[var(--ink)]">{freshMatches ? "Идёт" : "На момент замера:"} {m.min} мин.</b>
+              </div>
               <div className="flex items-center gap-1">{m.a.slice(0, 6).map((id, i) => <HeroIcon key={`a${i}`} hero={heroById.get(id)} size={21} rounded={4} />)}<Swords size={14} className="mx-1 text-[var(--accent)]" aria-hidden />{m.b.slice(0, 6).map((id, i) => <HeroIcon key={`b${i}`} hero={heroById.get(id)} size={21} rounded={4} />)}</div>
             </div>)}
           </div>

@@ -16,7 +16,17 @@ import { REMOTE_API } from "@/lib/site";
  * Берём самый свежий ответ, а если все молчат — оставляем state.json.
  */
 
-export type LiveOnline = { count: number; at: string; peak?: number | null };
+export type ActiveSample = { at: string; count: number; matches: { id: number; min: number; a: number[]; b: number[] }[] };
+export type LiveOnline = { count: number; at: string; peak?: number | null; active?: ActiveSample };
+
+function normActive(raw: unknown): ActiveSample | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const x = raw as Partial<ActiveSample>;
+  if (!x.at || !Number.isFinite(Date.parse(x.at)) || !Number.isSafeInteger(x.count) || x.count! < 0 || !Array.isArray(x.matches) || x.matches.length > 40 || x.matches.length > x.count!) return undefined;
+  if (!x.matches.every(m => m && Number.isSafeInteger(m.id) && m.id > 0 && Number.isSafeInteger(m.min) && m.min >= 0
+    && Array.isArray(m.a) && Array.isArray(m.b) && [m.a,m.b].every(t => t.length > 0 && t.every(id => Number.isSafeInteger(id) && id > 0)))) return undefined;
+  return { at: new Date(x.at).toISOString(), count: x.count!, matches: x.matches };
+}
 
 const LIVE_RAW =
   "https://raw.githubusercontent.com/1YAZVA/deadlockru.ru/live/data/live.json";
@@ -50,6 +60,7 @@ function norm(raw: unknown): LiveOnline | null {
     count,
     at: at.toISOString(),
     peak: Number.isFinite(peak) && peak > 0 ? peak : null,
+    active: normActive(o.active),
   };
 }
 
@@ -59,10 +70,15 @@ function ms(online: LiveOnline): number {
 
 function newest(list: (LiveOnline | null)[]): LiveOnline | null {
   let best: LiveOnline | null = null;
+  let active: ActiveSample | undefined;
   for (const item of list) {
     if (item && (!best || ms(item) > ms(best))) best = item;
+    if (item?.active && (!active || Date.parse(item.active.at) > Date.parse(active.at))) active = item.active;
   }
-  return best;
+  return best ? { ...best, active } : null;
+}
+export function mergeLiveOnline(previous: LiveOnline | null, incoming: LiveOnline): LiveOnline {
+  return newest([incoming, previous]) ?? incoming;
 }
 
 async function readJson(url: string, headers?: Record<string, string>): Promise<LiveOnline | null> {
@@ -129,7 +145,7 @@ export async function fetchLiveOnline(): Promise<LiveOnline | null> {
 
   // Точная копия из ветки live (обходит CDN-задержку raw-домена).
   const exact = await viaContentsApi();
-  if (exact && Date.now() - ms(exact) < FRESH_MS) return exact;
+  if (exact && Date.now() - ms(exact) < FRESH_MS) return newest([exact, snapshot]);
 
   // GitHub отдаёт данные, пусть и не первой свежести: показываем их со
   // временем в шапке. Функцию Яндекса беспокоим только если данные совсем

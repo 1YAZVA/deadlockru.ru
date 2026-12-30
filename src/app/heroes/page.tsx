@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Breadcrumbs, PageShell, Pill } from "@/components/pages/page-shell";
 import { getHeroes } from "@/lib/pages-data";
 import { heroSlug } from "@/lib/slugs";
+import { heroRoleInfo } from "@/lib/hero-roles";
 
 export const metadata: Metadata = {
   title: "Все герои Deadlock — каталог персонажей, роли и винрейт | Deadlock//RU",
@@ -17,12 +18,7 @@ export const metadata: Metadata = {
   },
 };
 
-const TYPE_RU: Record<string, string> = {
-  brawler: "Бойцы",
-  marksman: "Стрелки",
-  mystic: "Мистики",
-  assassin: "Убийцы",
-};
+
 
 export default function HeroesIndexPage() {
   const heroes = [...getHeroes()].sort((a, b) => a.name.localeCompare(b.name));
@@ -59,7 +55,7 @@ export default function HeroesIndexPage() {
                 prefetch={false}
                 href={`/heroes/${heroSlug(h)}/`}
                 className="group card-dl block overflow-hidden transition-transform hover:-translate-y-0.5"
-                style={{ borderTop: `2px solid ${h.colorHex}` }}
+                style={{ borderTop: `2px solid ${heroRoleInfo(h.heroType).color}` }}
               >
                 <picture className="flex aspect-square max-h-[124px] items-center justify-center overflow-hidden bg-[#121614] sm:aspect-[280/380] sm:max-h-none">
                   <source media="(min-width: 640px)" srcSet={h.iconCard || h.iconSmall} width={280} height={380} />
@@ -80,7 +76,7 @@ export default function HeroesIndexPage() {
                     {h.nameRu ? <span className="mt-1 block break-words text-xs text-[var(--muted2)]">{h.nameRu}</span> : null}
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <Pill color={h.colorHex}>{TYPE_RU[h.heroType] ?? h.heroType}</Pill>
+                    <Pill color={heroRoleInfo(h.heroType).color}>{heroRoleInfo(h.heroType).label}</Pill>
                     {h.stat ? <span className="text-[11px] text-[var(--muted2)]">{h.stat.winRate.toFixed(1)}% WR</span> : null}
                   </div>
                 </div>

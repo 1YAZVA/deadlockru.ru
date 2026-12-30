@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { HeroRow, ItemRow, MetaResponse, StateData } from "@/lib/site";
 import { apiGet, STATIC_MODE } from "@/lib/site";
-import { fetchLiveOnline, type LiveOnline } from "@/lib/live-online";
+import { fetchLiveOnline, mergeLiveOnline, type LiveOnline } from "@/lib/live-online";
 import { SiteHeader, type TabKey } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { HomeSection } from "@/components/site/home-section";
@@ -175,9 +175,7 @@ export default function PortalClient({ initial, route }: { initial: PortalSnapsh
     const pull = async () => {
       const v = await fetchLiveOnline();
       if (!alive || !v) return;
-      setLiveOnline((prev) =>
-        !prev || new Date(v.at).getTime() > new Date(prev.at).getTime() ? v : prev
-      );
+      setLiveOnline(prev => mergeLiveOnline(prev, v));
     };
     pull();
     const t = setInterval(pull, 60_000);
@@ -204,14 +202,18 @@ export default function PortalClient({ initial, route }: { initial: PortalSnapsh
           : new Date(liveOnline.at).getTime() >= new Date(state.online.at).getTime()
             ? liveOnline
             : state.online;
-    if (!online) return state;
+    const active = liveOnline?.active;
+    const activeView = active && Date.parse(active.at) > (Date.parse(state.activeMatchesAt || "") || 0)
+      ? { activeMatches: active.matches, activeMatchesAt: active.at, counts: { ...state.counts, activeMatches: active.count } }
+      : {};
+    if (!online) return { ...state, ...activeView };
     const last = state.onlineHistory[state.onlineHistory.length - 1];
     const append =
       !last || new Date(online.at).getTime() - new Date(last.at).getTime() > 30_000;
     const onlineHistory = append
       ? [...state.onlineHistory, { count: online.count, at: online.at }].slice(-4400)
       : state.onlineHistory;
-    return { ...state, online, onlineHistory };
+    return { ...state, ...activeView, online, onlineHistory };
   }, [state, liveOnline]);
 
   const lastSyncAt = useMemo(() => {

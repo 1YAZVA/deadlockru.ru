@@ -267,16 +267,16 @@ export function SectionHeader({
   );
 }
 
+export function utcMeasurement(at: string | null | undefined) {
+  if (!at || !Number.isFinite(Date.parse(at))) return "—";
+  return new Date(at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+}
+
 export function FreshChip({ at, prefix = "Обновлено" }: { at: string | null | undefined; prefix?: string }) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), 30_000);
-    return () => clearInterval(t);
-  }, []);
   return (
     <span className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-xs text-[var(--muted2)]">
       <span className="dot-dl" />
-      {prefix}: {at ? new Date(at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"}
+      {prefix}: {utcMeasurement(at)}
     </span>
   );
 }

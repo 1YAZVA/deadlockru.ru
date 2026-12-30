@@ -13,8 +13,8 @@ type ActiveMatch = {
   players: { account_id: number; team: number; hero_id: number; abandoned?: number | null }[];
 };
 
-async function getActiveMatches(): Promise<{ count: number; matches: { id: number; min: number; a: number[]; b: number[] }[] }> {
-  const cached = cacheGet<{ count: number; matches: { id: number; min: number; a: number[]; b: number[] }[] }>("active_matches");
+async function getActiveMatches(): Promise<{ count: number; matches: { id: number; min: number; a: number[]; b: number[] }[]; at: string | null }> {
+  const cached = cacheGet<{ count: number; matches: { id: number; min: number; a: number[]; b: number[] }[]; at: string | null }>("active_matches");
   if (cached) return cached;
   try {
     const ctrl = new AbortController();
@@ -33,11 +33,11 @@ async function getActiveMatches(): Promise<{ count: number; matches: { id: numbe
       a: m.players.filter((p) => p.team === 0).map((p) => p.hero_id),
       b: m.players.filter((p) => p.team === 1).map((p) => p.hero_id),
     }));
-    const out = { count: raw.length, matches };
+    const out = { count: raw.length, matches, at: new Date().toISOString() };
     cacheSet("active_matches", out, 60_000);
     return out;
   } catch {
-    return { count: 0, matches: [] };
+    return { count: 0, matches: [], at: null };
   }
 }
 
@@ -102,5 +102,6 @@ export async function GET() {
     topMeta,
     sync: syncMap,
     activeMatches: active.matches,
+    activeMatchesAt: active.at,
   });
 }

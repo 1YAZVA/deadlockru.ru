@@ -61,6 +61,31 @@ def from_charts_api():
     return None
 
 
+def active_matches_snapshot(now=None):
+    """Small, timestamped active-match sample, independent of Steam online."""
+    raw = json.loads(get("https://api.deadlock-api.com/v1/matches/active", 20))
+    if not isinstance(raw, list):
+        raise ValueError("Invalid active matches response")
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    matches = []
+    for row in raw[:40]:
+        if not isinstance(row, dict):
+            continue
+        mid, start, players = row.get("match_id"), row.get("start_time"), row.get("players")
+        if not isinstance(mid, int) or mid <= 0 or not isinstance(start, (int, float)) or not isinstance(players, list):
+            continue
+        if start <= 0 or start > now.timestamp() + 60:
+            continue
+        teams = [[p["hero_id"] for p in players if isinstance(p, dict) and p.get("team") == team
+                  and isinstance(p.get("hero_id"), int) and p["hero_id"] > 0] for team in (0, 1)]
+        if not all(teams):
+            continue
+        matches.append({"id": mid, "min": max(0, int((now.timestamp() - start) // 60)), "a": teams[0], "b": teams[1]})
+    if raw and not matches:
+        raise ValueError("No valid rows in active matches response")
+    return {"at": now.isoformat(timespec="seconds"), "count": len(raw), "matches": matches}
+
+
 def main():
     live = None
     peak = None
@@ -93,9 +118,17 @@ def main():
         "live": live,
         "peak": peak if peak is not None else old.get("peak"),
     }
+    try:
+        out["active"] = active_matches_snapshot()
+        print("active matches:", out["active"]["count"])
+    except Exception as e:
+        print("active matches unavailable:", type(e).__name__)
+        # Не выдаём сохранённые матчи за новые: их оригинальная дата остаётся.
+        if isinstance(old.get("active"), dict):
+            out["active"] = old["active"]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("записан", OUT, "->", out)
+    print("записан", OUT, "online:", out["live"], "peak:", out["peak"])
     return 0
 
 

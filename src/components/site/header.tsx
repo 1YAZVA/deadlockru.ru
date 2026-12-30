@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { portalHref } from "@/lib/portal-seo";
+import { usePathname } from "next/navigation";
+import { fetchLiveOnline, type LiveOnline } from "@/lib/live-online";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { SiteSearch } from "@/components/site/site-search";
 
@@ -110,10 +112,10 @@ export function SiteHeader({
             Новости
           </a>
           <div className="hidden items-center gap-4 xl:flex" aria-label="Популярные разделы">
-            <a href="/heroes/" className="whitespace-nowrap transition-colors hover:text-[var(--ink)]">Герои</a>
+            <a href="/heroes/" className={`whitespace-nowrap transition-colors hover:text-[var(--ink)] ${active === "heroes" ? "text-[var(--ink)]" : ""}`}>Герои</a>
             <a {...tabLink("items")} className={`whitespace-nowrap transition-colors hover:text-[var(--ink)] ${active === "items" ? "text-[var(--ink)]" : ""}`}>Предметы</a>
             <a {...tabLink("meta")} className={`whitespace-nowrap transition-colors hover:text-[var(--ink)] ${active === "meta" ? "text-[var(--ink)]" : ""}`}>Мета</a>
-            <a href="/patches/" className="whitespace-nowrap transition-colors hover:text-[var(--ink)]">Патчи</a>
+            <a href="/patches/" className={`whitespace-nowrap transition-colors hover:text-[var(--ink)] ${active === "news" ? "text-[var(--ink)]" : ""}`}>Патчи</a>
           </div>
           <span
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--panel)] px-3 py-1 text-[13px] text-[var(--muted2)]"
@@ -151,6 +153,7 @@ export function SiteHeader({
                   {TAB_LABELS[t]}
                 </a>
               ))}
+              <a href="/patches/" role="menuitem" className="block w-full rounded-lg px-3 py-2 text-left text-sm text-[var(--ink)] transition-colors hover:bg-[var(--accent-hover)]">Патчи</a>
               <div className="deco-line my-1.5" />
               <div className="px-3 py-1.5 text-[11px] text-[var(--muted2)]">
                 Все данные обновляются автоматически
@@ -186,6 +189,7 @@ export function SiteHeader({
               {TAB_LABELS[t]}
             </a>
           ))}
+          <a href="/patches/" className="rounded-lg px-3 py-2.5 text-left text-sm text-[var(--ink)]">Патчи</a>
           <div className="col-span-2 mt-1 flex items-center justify-center gap-2 rounded-full border border-[var(--line)] px-3 py-1.5 text-xs text-[var(--muted2)]">
             <span className="dot-dl" />
             Онлайн Steam: <b className="text-[var(--ink)]">{online ? online.count.toLocaleString("ru-RU") : "…"}</b>
@@ -194,4 +198,38 @@ export function SiteHeader({
       </div>
     </header>
   );
+}
+
+/** Тот же SiteHeader для индексируемых страниц, без загрузки полного портала.
+ * Начальный онлайн отдаётся в HTML; свежие измерения берём из тех же источников. */
+export function StaticPageHeader({ initialOnline }: { initialOnline: LiveOnline | null }) {
+  const pathname = usePathname();
+  const section = pathname?.split("/").filter(Boolean)[0] ?? "";
+  const active: TabKey = section === "heroes" ? "heroes" : section === "items" ? "items"
+    : section === "patches" ? "news" : section === "mod-manager" ? "mods" : "home";
+  const [online, setOnline] = useState(initialOnline);
+  useEffect(() => {
+    let alive = true;
+    let busy = false;
+    const pull = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const sample = await fetchLiveOnline();
+        if (alive && sample) setOnline(prev => !prev || Date.parse(sample.at) >= Date.parse(prev.at) ? sample : prev);
+      } catch {
+        // При сетевой ошибке сохраняем последнее корректное значение.
+      } finally { busy = false; }
+    };
+    void pull();
+    const interval = window.setInterval(pull, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") void pull(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  return <SiteHeader active={active} onNavigate={tab => window.location.assign(portalHref(tab))} online={online} />;
 }

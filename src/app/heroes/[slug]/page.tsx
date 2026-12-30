@@ -4,20 +4,12 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs, PageShell, Pill } from "@/components/pages/page-shell";
 import { getHeroDetail, getHeroes, getItems, htmlToParagraphs, type Hero } from "@/lib/pages-data";
 import { heroSlug, itemSlug } from "@/lib/slugs";
+import { heroRoleInfo } from "@/lib/hero-roles";
 import { abilityName, abilityParagraphs, heroAbilities, heroPopularItems } from "../hero-content";
 
 export const dynamicParams = false;
 
-const TYPE_RU: Record<string, string> = {
-  brawler: "Боец",
-  marksman: "Стрелок",
-  mystic: "Мистик",
-  assassin: "Убийца",
-};
 
-const TYPE_PLURAL: Record<string, string> = {
-  brawler: "Бойцы", marksman: "Стрелки", mystic: "Мистики", assassin: "Убийцы",
-};
 
 const STAT_ROWS: { key: string; label: string }[] = [
   { key: "max_health", label: "Здоровье" },
@@ -36,7 +28,7 @@ const SITE_URL = "https://deadlockru.ru";
 const formatInt = (n: number | null | undefined) => Number.isFinite(n) ? Math.round(n!).toLocaleString("ru-RU") : "—";
 const formatPercent = (n: number | null | undefined) => Number.isFinite(n) ? `${n!.toFixed(1)}%` : "—";
 const heroName = (h: Hero) => h.nameRu && h.nameRu.toLowerCase() !== h.name.toLowerCase() ? `${h.name} (${h.nameRu})` : h.name;
-const typeLabel = (h: Hero) => TYPE_RU[h.heroType] ?? "Герой";
+const typeLabel = (h: Hero) => heroRoleInfo(h.heroType).label;
 function findHero(slug: string): Hero | undefined {
   return getHeroes().find((h) => heroSlug(h) === slug);
 }
@@ -135,7 +127,7 @@ export default async function HeroPage({ params }: { params: Promise<{ slug: str
         <header className="mb-5 min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent)]">Герой Deadlock</p>
           <h1 className="mt-1 break-words font-display text-2xl font-bold tracking-tight sm:text-3xl">{hero.name}{hero.nameRu && hero.nameRu !== hero.name ? <span className="text-base text-[var(--muted2)] sm:text-lg"> — {hero.nameRu}</span> : null}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2"><Pill color={hero.colorHex}>{typeLabel(hero)}</Pill><Pill>Сложность: {hero.complexity}/3</Pill></div>
+          <div className="mt-3 flex flex-wrap items-center gap-2"><Pill color={heroRoleInfo(hero.heroType).color}>{typeLabel(hero)}</Pill><Pill>Сложность: {hero.complexity}/3</Pill></div>
         </header>
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
           <div className="flex min-w-0 flex-col gap-4">
@@ -266,7 +258,7 @@ export default async function HeroPage({ params }: { params: Promise<{ slug: str
         </section>
         {related.length ? (
           <section className="mt-8">
-            <h2 className="font-display text-lg font-bold">Другие герои: {TYPE_PLURAL[hero.heroType] ?? "тот же тип"}</h2>
+            <h2 className="font-display text-lg font-bold">Другие герои: {heroRoleInfo(hero.heroType).plural}</h2>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {related.map((h) => (
                 <Link prefetch={false} key={h.id} href={`/heroes/${heroSlug(h)}/`} className="group card-dl flex min-w-0 items-center gap-2 p-2 transition-colors hover:border-[var(--accent)] sm:gap-3 sm:p-3">

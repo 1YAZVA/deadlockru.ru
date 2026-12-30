@@ -5,8 +5,8 @@ import {
   CartesianGrid, Cell, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis, BarChart, Bar, LabelList, ReferenceLine,
 } from "recharts";
 import type { HeroRow, MetaResponse } from "@/lib/site";
-import { fmtInt, fmtPct, fmtSouls, wrColor, wrTier, timeAgo, rankLocalIcon, RANK_TIER_COLORS, RANK_NAMES } from "@/lib/site";
-import { DropdownSelect, FreshChip, HeroIcon, SectionHeader, TierChip, TypeChip, WrBar } from "./shared";
+import { fmtInt, fmtPct, fmtSouls, wrColor, wrTier, rankLocalIcon, RANK_TIER_COLORS, RANK_NAMES } from "@/lib/site";
+import { DropdownSelect, FreshChip, HeroIcon, SectionHeader, TierChip, TypeChip, WrBar, utcMeasurement } from "./shared";
 
 type SortKey = "winRate" | "pickRate" | "matches" | "kda" | "netWorth";
 
@@ -340,7 +340,7 @@ export function MetaSection({
               </table>
             </div>
             <div className="border-t border-[var(--line)] p-3 text-[11px] text-[var(--muted2)]">
-              Срез обновлён {timeAgo(meta.updatedAt)} · источник: deadlock-api.com, ранкед-матчи
+              Срез обновлён {utcMeasurement(meta.updatedAt)} · источник: deadlock-api.com, ранкед-матчи
             </div>
           </div>
         </>

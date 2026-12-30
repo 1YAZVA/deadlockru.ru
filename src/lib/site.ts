@@ -62,6 +62,7 @@ export type StateData = {
   topMeta: { heroId: number; winRate: number; pickRate: number; matches: number }[];
   sync: Record<string, { status: string; records: number; message: string; durationMs: number; at: string } | null>;
   activeMatches: { id: number; min: number; a: number[]; b: number[] }[];
+  activeMatchesAt?: string | null;
 };
 
 export type LbRow = {
@@ -210,13 +211,7 @@ export function viaImgProxy(url?: string | null): string {
 
 // ---------- словари ----------
 
-export const HERO_TYPE_RU: Record<string, { label: string; color: string }> = {
-  mystic: { label: "Мистик", color: "var(--spirit)" },
-  marksman: { label: "Стрелок", color: "var(--weapon)" },
-  brawler: { label: "Боец", color: "var(--vitality)" },
-  assassin: { label: "Убийца", color: "var(--danger)" },
-  "": { label: "Герой", color: "var(--accent)" },
-};
+export { HERO_ROLES as HERO_TYPE_RU } from "@/lib/hero-roles";
 
 /**
  * Локальные иконки героев — файлы из репозитория deadlockru.ru (img/heroes),
