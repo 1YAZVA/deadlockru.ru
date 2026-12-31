@@ -1,0 +1,71 @@
+/* Новогоднее оформление. Все украшения остаются вне потока документа. */
+@media screen and (forced-colors: none) {
+  header.sticky:has(> .container-dl)::before,
+  header.sticky a[aria-label="На главную"]::before,
+  .hero-bg-dl + [aria-hidden="true"]::after,
+  .hero-bg-dl ~ .container-dl::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  header.sticky:has(> .container-dl)::before {
+    inset: 2.45rem 0 auto;
+    height: 2.2rem;
+    background: url("/ny-lights.svg") center top / auto 100% repeat-x;
+  }
+
+  header.sticky a[aria-label="На главную"] {
+    position: relative;
+  }
+
+  header.sticky a[aria-label="На главную"]::before {
+    width: 2rem;
+    height: 1.56rem;
+    left: -.82rem;
+    top: -.86rem;
+    background: url("/ny-hat.svg") center / contain no-repeat;
+  }
+
+  /* Снег над постером и видео, под содержимым обложки. */
+  .hero-bg-dl + [aria-hidden="true"]::after {
+    inset: -240px 0 0;
+    background: url("/ny-snow.svg") repeat;
+    opacity: .48;
+    mask-image: linear-gradient(black 240px, #0005 65%, transparent);
+  }
+
+  .hero-bg-dl ~ .container-dl::before {
+    top: 0;
+    right: 1rem;
+    width: min(calc(100% - 18rem), 112px);
+    aspect-ratio: 200 / 225;
+    background: url("/ny-ornaments.svg") center top / contain no-repeat;
+    filter: drop-shadow(0 4px 6px #0006);
+  }
+
+  @media (max-width: 22rem) {
+    .hero-bg-dl ~ .container-dl::before { display: none; }
+  }
+
+  @media (min-width: 48rem) {
+    .hero-bg-dl ~ .container-dl::before {
+      right: 42.5%;
+      width: min(15%, 192px);
+    }
+  }
+
+  /* Останавливаем снег вместе с фоновой анимацией портала. */
+  @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+    .hero-bg-dl + [aria-hidden="true"]:has(> video)::after {
+      mask-image: none;
+      opacity: .31;
+      animation: dl-snow 18s linear infinite;
+    }
+  }
+}
+
+@keyframes dl-snow {
+  to { transform: translateY(240px); }
+}
